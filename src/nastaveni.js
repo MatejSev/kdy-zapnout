@@ -38,7 +38,7 @@ export const PLATBA_URL = "";
  * Stačí Google Formulář nebo tally.so. Prázdné = tlačítko se neukáže.
  * Když sbíráš e-maily, potřebuješ k tomu podle GDPR krátké poučení.
  */
-export const FORMULAR_URL = "";
+export const FORMULAR_URL = "https://docs.google.com/forms/d/e/1FAIpQLScNhjd4XAwdci4trr3eQn_hA0_u_mVBaDloX96O53CMVFoE6w/viewform?usp=publish-editor";
 
 /**
  * Měření návštěvnosti přes GoatCounter (bez cookies, bez osobních údajů).
