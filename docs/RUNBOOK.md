@@ -50,7 +50,9 @@ Web se sám přestaví, testy ověří, že je všechno vyplněné.
 - Proměnné sestavení: `NODE_VERSION` = `24`; volitelně `SITE_URL` (jinak `WEB_ADRESA` ze `src/nastaveni.js`).
 - Bezpečnostní hlavičky: `dist/_headers` (vzniká při sestavení ze `scripts/hlavicky.mjs`).
 - **Návrat na předchozí verzi:** Deployments → u funkční verze **Rollback** (okamžitě), nebo `git revert` a push.
-- Záloha: GitHub Pages (`https://matejsev.github.io/kdy-zapnout/`) z `web.yml`.
+- Záloha: GitHub Pages (`https://matejsev.github.io/kdy-zapnout/`) z `web.yml` – **volitelná**: zapni Settings → Pages →
+  Source: *GitHub Actions* a v Settings → Secrets and variables → Actions → Variables přidej `ZALOHA_PAGES` = `true`.
+  Bez toho se krok přeskočí (dřív končil chybou 404 „Ensure GitHub Pages has been enabled“).
 
 Původní postup přesunu z GitHub Pages na Cloudflare (pro případ zakládání znovu):
 

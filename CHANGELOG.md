@@ -6,6 +6,16 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.2.1] - 2026-12-02
+
+### Změněno
+- Vite 8, `@vitejs/plugin-react` 6 a ESLint 10 (hlavní verze, které Dependabot nabízel – přechod spolu, protože
+  plugin-react 6 vyžaduje Vite 8). React zůstává 18 (React 19 = větší balík pro prohlížeč, bez přínosu pro web).
+### Opraveno
+- „Ceny a web“: záloha na GitHub Pages je volitelná (proměnná `ZALOHA_PAGES` = `true`); bez zapnutých Pages krok
+  dřív končil chybou 404. Hlášení selhaného sběru je samostatný job.
+- Uložení dat: `git pull --rebase --autostash` – jiné změněné soubory už push nezastaví.
+
 ## [1.2.0] - 2026-12-02
 
 ### Přidáno

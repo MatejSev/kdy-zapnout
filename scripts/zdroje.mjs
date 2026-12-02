@@ -203,7 +203,7 @@ export async function stahniCeny(datum, { token = process.env.ENTSOE_TOKEN, ote 
     try {
       return { hodiny: await entsoe(datum, token), zdroj: 'ENTSO-E' };
     } catch (chybaEntsoe) {
-      throw new Error(`${chybaOte.message}; záloha: ${chybaEntsoe.message}`);
+      throw new Error(`${chybaOte.message}; záloha: ${chybaEntsoe.message}`, { cause: chybaEntsoe });
     }
   }
 }

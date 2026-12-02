@@ -2,7 +2,10 @@
 # Ceny a web — denní sběr cen a záložní web na GitHub Pages
 #
 # Každý den:  stáhne ceny z OTE → otestuje kód → uloží data do gitu
-#             → přestaví web → zveřejní zálohu na GitHub Pages
+#             → přestaví web → (volitelně) záloha na GitHub Pages
+# GitHub Pages: jen když je zapnuté (Settings → Pages → Source: GitHub
+#             Actions) A proměnná repozitáře ZALOHA_PAGES = true.
+#             Bez toho se záloha přeskočí (dřív to končilo chybou 404).
 # Cloudflare: hlavní web (kdyzapnout.*.workers.dev) si Cloudflare
 #             přestaví sám po každém commitu, tedy i po uložení dat
 # Při chybě:  GitHub ti pošle e-mail, web běží dál s posledními daty
@@ -80,7 +83,7 @@ jobs:
             echo "Žádná nová data."
           else
             git commit -m "data: ceny $(TZ=Europe/Prague date +%F)"
-            git pull --rebase origin main
+            git pull --rebase --autostash origin main   # --autostash: jiné změněné soubory (např. po testech) nevadí
             git push
           fi
 
@@ -90,12 +93,14 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL }}
         run: npm run build
 
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - if: vars.ZALOHA_PAGES == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
 
   nasazeni:
     needs: sestaveni
+    if: vars.ZALOHA_PAGES == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -108,8 +113,15 @@ jobs:
       - id: nasazeni
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
+  # Sběr selhal → červený běh a e-mail od GitHubu (web běží dál se staršími daty; Projekt manager hlásí stáří cen sám)
+  hlaseni:
+    needs: sestaveni
+    if: needs.sestaveni.outputs.sber != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
       - name: Hlášení, že sběr selhal
-        if: needs.sestaveni.outputs.sber != 'success'
         run: |
           echo "::error::Sběr cen z OTE selhal. Web běží dál se staršími daty. Detail je v kroku Sběr cen z OTE."
           exit 1

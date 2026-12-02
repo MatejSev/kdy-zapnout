@@ -5,6 +5,13 @@ commit do `main` → Cloudflare přestaví a nasadí web; data sbírá `web.yml`
 
 ---
 
+# v1.2.1: Vite 8, ESLint 10, volitelná záloha na GitHub Pages
+
+Postup jako v1.2.0 (níže). Zálohu na GitHub Pages chceš-li: Settings → Pages → Source *GitHub Actions* a Settings →
+Secrets and variables → Actions → **Variables** → `ZALOHA_PAGES` = `true`. Jinak se krok přeskočí.
+
+---
+
 # v1.2.0: Projekt manager, opravené Dependabot PR
 
 1. **Na GitHub** (Git Bash):
