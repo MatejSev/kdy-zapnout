@@ -13,7 +13,7 @@ Bezpečnostní problém prosím **nehlaste veřejným issue**. Pošlete ho soukr
 | **Prohlížeč** | Content-Security-Policy, HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, COOP (`dist/_headers` ze `scripts/hlavicky.mjs`); písma z vlastního webu |
 | **Data uživatelů** | žádné účty; nastavení jen v prohlížeči (localStorage); přenos nastavení odkazem se před načtením potvrdí a ověří; měření GoatCounter bez cookies |
 | **Tajné údaje** | jen v GitHub Secrets (`ENTSOE_TOKEN`, `TELEGRAM_TOKEN`, `TELEGRAM_CHAT`, `NTFY_URL`); nikdy v kódu; gitleaks v CI a pre-commit |
-| **Závislosti** | přesné verze v `package-lock.json`, `npm audit` týdně, Dependabot s týdenním odstupem |
+| **Závislosti** | přesné verze v `package-lock.json`, `npm audit` týdně, Dependabot (měsíčně, jen minor/patch, samo se sloučí po zeleném CI) s týdenním odstupem |
 | **Vývoj a CI** | GitHub Actions s minimálními oprávněními, akce připnuté na SHA, zizmor, CODEOWNERS, ochrana `main` (ADR-0004); Cloudflare nasadí jen verzi, která prošla testy |
 
 ## Tajné údaje, kde jsou a jak je vyměnit
@@ -34,4 +34,5 @@ Bezpečnostní problém prosím **nehlaste veřejným issue**. Pošlete ho soukr
 | bezpečnost workflowů | zizmor (`ci.yml`) | každý push / PR |
 | pravidla repozitáře | `test/repo.mjs` | každý push / PR |
 | hlavičky a chyby v prohlížeči | e2e přes `wrangler dev` (`test/e2e.mjs`) | každý push / PR |
-| dostupnost a čerstvost cen zvenku | `scripts/healthcheck.py` (`uptime.yml`) | každé 2 h |
+| dostupnost, ceny a verze zvenku | Projekt manager (`MatejSev/projekt-manager`) | každých 5 min |
+| dostupnost a čerstvost cen zvenku | `scripts/healthcheck.py` (`uptime.yml`) | ručně |

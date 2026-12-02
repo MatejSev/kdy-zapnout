@@ -92,6 +92,26 @@ t('v gitu nejsou tajné ani datové soubory', () => {
   assert.deepStrictEqual(nalez, []);
 });
 
+const yamlSoubor = (f) => parse(cti(f));
+t('Dependabot: jen minor/patch, hlavní verze ručně', () => {
+  for (const u of yamlSoubor('.github/dependabot.yml').updates) {
+    if (u['package-ecosystem'] === 'github-actions') continue;
+    const ign = (u.ignore || []).find((i) => i['dependency-name'] === '*');
+    assert.ok(ign && ign['update-types'].includes('version-update:semver-major'), `${u['package-ecosystem']}: chybí ignore hlavních verzí`);
+  }
+});
+t('CI: Dependabot PR se sloučí samo až po zelených testech', () => {
+  const job = yamlSoubor('.github/workflows/ci.yml').jobs.automerge;
+  assert.ok(job.if.includes("github.event.pull_request.user.login == 'dependabot[bot]'"));
+  for (const j of ['lint', 'test', 'e2e']) assert.ok(job.needs.includes(j), `automerge musí čekat na ${j}`);
+});
+t('uptime.yml jen ručně (průběžně hlídá Projekt manager)', () => {
+  assert.ok(!('schedule' in yamlSoubor('.github/workflows/uptime.yml').on));
+});
+t('gitleaks smí číst PR', () => {
+  assert.strictEqual(yamlSoubor('.github/workflows/security.yml').jobs.secrets.permissions['pull-requests'], 'read');
+});
+
 console.log('\nprojekt kdy-zapnout:');
 t('wrangler.jsonc: Worker obsluhuje jen data/latest.json, web je statický', () => {
   const w = cti('wrangler.jsonc');

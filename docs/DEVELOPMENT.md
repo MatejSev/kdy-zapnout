@@ -68,6 +68,16 @@ commitu do `main`. Ruční kroky (nová proměnná, nastavení Cloudflaru) popi�
 
 Repozitář je veřejný – GitHub Actions jsou bez limitu minut.
 
+### Závislosti a Dependabot (standard S2)
+
+- Dependabot otevírá **jednou měsíčně** seskupené PR **jen s minor/patch** verzemi. CI je otestuje a když je vše
+  zelené, job `automerge` PR sám sloučí (squash) a smaže větev – nic se neklikat.
+- **Hlavní verze** (React 19, ESLint 10, TypeScript 7, sentence-transformers…) Dependabot neotevírá: můžou rozbít
+  API a často potřebují změnit víc balíčků naráz (např. `@vitejs/plugin-react` 6 vyžaduje Vite 8). Přechod ručně
+  ve větvi: `git switch -c chore/eslint-10` → upgrade (`npm install -D eslint@10 …` / `uv add 'balik>=X'`) →
+  `make check && make e2e` → PR → CI → sloučit.
+- Staré PR od Dependabotu (hlavní verze) zavři s komentářem `@dependabot ignore this major version`.
+
 ## Nastavení Cloudflaru
 
 Workers & Pages → `kdyzapnout` → **Settings → Build**: Build command `npm test && npm run build`,

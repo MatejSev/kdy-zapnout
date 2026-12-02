@@ -1,11 +1,10 @@
 name: Dostupnost webu
+# RUČNÍ záložní kontrola. Průběžně (každých 5 min) hlídá weby Projekt manager na Cloudflaru – nestojí minuty Actions.
 # Kontrola zvenku: stránka, hlavičky a čerstvé ceny (dnešek, po 15. hodině i zítřek).
 # Při výpadku: jedno GitHub issue (e-mail) + ntfy do mobilu, po obnovení se issue samo zavře. Stejný mechanismus jako ve fotbal-ai a akcni-kuchar (docs/REPO-STANDARD.md).
 # Nastavení (Settings → Secrets and variables → Actions): proměnná SITE_URL, volitelně tajemství NTFY_URL.
 on:
-  schedule:
-    - cron: "17 */2 * * *"                # každé 2 h; data se mění jednou denně
-  workflow_dispatch:
+  workflow_dispatch:                    # jen ručně – průběžně hlídá Projekt manager (docs/REPO-STANDARD.md)
 permissions: {}
 concurrency:
   group: uptime

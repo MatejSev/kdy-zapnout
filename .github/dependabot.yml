@@ -1,15 +1,19 @@
 # Automatické aktualizace závislostí – stejná struktura jako ve fotbal-ai a akcni-kuchar (docs/REPO-STANDARD.md).
-# Seskupené pull requesty (méně šumu), CI je otestuje. Hlavní verze chodí zvlášť (můžou rozbít API).
+# Jednou měsíčně, seskupeně, jen minor/patch: CI je otestuje a zelené samo sloučí (job automerge v ci.yml).
+# Hlavní verze (můžou rozbít API) se neotevírají – přecházíme na ně ručně, viz docs/DEVELOPMENT.md.
 version: 2
 updates:
   - package-ecosystem: npm                 # web (React, Vite), Worker (wrangler), nástroje
     directory: /
-    schedule: { interval: weekly, day: monday, time: "06:00", timezone: Europe/Prague }
-    open-pull-requests-limit: 5
+    schedule: { interval: monthly, time: "06:00", timezone: Europe/Prague }
+    open-pull-requests-limit: 3
     cooldown: { default-days: 7 }          # nové vydání nechat týden „uležet“ (ochrana před napadenými balíčky)
     groups:
       npm:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"           # hlavní verze ručně (docs/DEVELOPMENT.md)
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly, timezone: Europe/Prague }

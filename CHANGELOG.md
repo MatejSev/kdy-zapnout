@@ -6,6 +6,21 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.2.0] - 2026-12-02
+
+### Přidáno
+- **Projekt manager** – společný monitoring: web hlásí chyby JavaScriptu (`src/projekt-manager.js`), odkaz „Napiš nám“ vede na formulář
+  ve Projekt manageru (`PM_URL` v `src/nastaveni.js`; dosavadní Google Formulář lze vrátit ve `FORMULAR_URL`).
+- `version.json` při sestavení (verze, commit z Cloudflare Workers Builds, čas) – Projekt manager pozná, jestli běží poslední commit.
+### Změněno
+- **Standard S2** (stejný ve všech projektech, [docs/REPO-STANDARD.md](docs/REPO-STANDARD.md), ADR-0006):
+  Dependabot jednou měsíčně, seskupeně a jen minor/patch; zelený PR od Dependabotu CI samo sloučí (job `automerge`).
+  Hlavní verze se přecházejí ručně (`docs/DEVELOPMENT.md` → Závislosti).
+- `uptime.yml` jen ručně – dostupnost hlídá **Projekt manager** každých 5 minut (Cloudflare, zdarma); šetří minuty Actions.
+### Opraveno
+- Úloha „Bezpečnost“ (gitleaks) v pull requestech soukromého repozitáře: chybělo oprávnění `pull-requests: read`.
+- Lint v CI: zbytečné varování setup-uv o chybějícím `uv.lock` (mezipaměť vypnutá).
+
 ## [1.1.0] - 2026-12-02
 ### Přidáno
 - **Společný standard repozitářů** s projekty fotbal-ai a akcni-kuchar ([docs/REPO-STANDARD.md](docs/REPO-STANDARD.md)):

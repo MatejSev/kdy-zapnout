@@ -41,11 +41,18 @@ export const PLATBA_URL = "";
 export const WEB_ADRESA = "https://kdyzapnout.tachynous.workers.dev/";
 
 /**
- * Odkaz na formulář pro zpětnou vazbu nebo zájem o novinky.
- * Stačí Google Formulář nebo tally.so. Prázdné = tlačítko se neukáže.
+ * Projekt manager – společný monitoring, zpětná vazba a chyby všech projektů
+ * (repozitář MatejSev/projekt-manager). Web sem posílá chyby JavaScriptu a odkazuje
+ * na formulář zpětné vazby. Prázdné = nic se neposílá.
+ */
+export const PM_URL = "https://projekt-manager.tachynous.workers.dev";
+
+/**
+ * Odkaz na formulář pro zpětnou vazbu (zprávy chodí do Projekt manageru a do mobilu).
+ * Může být i Google Formulář nebo tally.so. Prázdné = tlačítko se neukáže.
  * Když sbíráš e-maily, potřebuješ k tomu podle GDPR krátké poučení.
  */
-export const FORMULAR_URL = "https://docs.google.com/forms/d/e/1FAIpQLScNhjd4XAwdci4trr3eQn_hA0_u_mVBaDloX96O53CMVFoE6w/viewform?usp=publish-editor";
+export const FORMULAR_URL = PM_URL ? `${PM_URL}/f/kdy-zapnout` : "";
 
 /**
  * Měření návštěvnosti přes GoatCounter (bez cookies, bez osobních údajů).

@@ -11,7 +11,7 @@
 | **Worker** | Cloudflare (`src/worker.js`) | jen `/data/latest.json`: doplní chybějící dnešek / zítřek z OTE, mezipaměť 6 h (chyba 10 min) | při požadavku |
 | **Záloha webu** | GitHub Pages | stejný `dist/` z `web.yml` | denně |
 | **Telegram** | GitHub Actions (`scripts/telegram.mjs`) | denní plán do kanálu (volitelné) | po sběru |
-| **Monitoring** | GitHub Actions (`uptime.yml`), GoatCounter | kontrola zvenku → issue + ntfy; návštěvnost bez cookies | každé 2 h |
+| **Monitoring** | Projekt manager (Cloudflare), GoatCounter | kontrola zvenku, verze, zpětná vazba a chyby z prohlížečů → přehled + ntfy; návštěvnost bez cookies | každých 5 min |
 
 ```
             ┌──────────────────────────── GitHub ───────────────────────────────┐

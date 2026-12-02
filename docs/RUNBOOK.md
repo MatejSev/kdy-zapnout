@@ -5,7 +5,7 @@ Co běží samo, co dělat, když přijde e-mail nebo upozornění, a jak web po
 **Co běží samo:** každý den odpoledne GitHub Actions (`web.yml`) stáhne ceny z OTE (záložně z ENTSO-E), kurz z ČNB
 a předpověď slunce, otestuje kód, uloží data do `public/data/` a přestaví zálohu na GitHub Pages. Po každém commitu
 (i datovém) si **Cloudflare** sám přestaví hlavní web. Když GitHub Actions přijdou pozdě, **Worker** doplní
-zítřejší ceny do `data/latest.json` rovnou z OTE. Kontrola zvenku (`uptime.yml`, každé 2 h) při výpadku otevře issue
+zítřejší ceny do `data/latest.json` rovnou z OTE. Kontrolu zvenku dělá Projekt manager každých 5 min (upozornění v ntfy); ruční `uptime.yml` při výpadku otevře issue
 a pošle ntfy.
 
 **Co musíš udělat sám:** jednou ročně v lednu aktualizovat ceny distribuce (část E) – připomene to e-mail.

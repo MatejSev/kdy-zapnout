@@ -5,6 +5,27 @@ commit do `main` → Cloudflare přestaví a nasadí web; data sbírá `web.yml`
 
 ---
 
+# v1.2.0: Projekt manager, opravené Dependabot PR
+
+1. **Na GitHub** (Git Bash):
+   ```bash
+   git clone https://github.com/MatejSev/kdy-zapnout.git && cd kdy-zapnout          # nebo ve stávající složce: git pull
+   git rm -r -q . && unzip -q -o ~/Downloads/kdy-zapnout-v1.2.0.zip -d /tmp/n && cp -a /tmp/n/kdy-zapnout/. .
+   git checkout HEAD -- public/data      # nech si nejnovější ceny z GitHubu
+   git add -A && git commit -m "release: v1.2.0" && git push
+   git tag -a v1.2.0 -m v1.2.0 && git push --follow-tags
+   ```
+2. **Ověř:** Cloudflare → kdyzapnout → Deployments **Success**; `https://kdyzapnout.tachynous.workers.dev/version.json`
+   ukazuje `1.2.0`. Projekt manager → Kdy zapnout: „běžící verze 1.2.0, nasazení aktuální“.
+3. Odkaz „Napiš nám“ vede do Projekt manageru. Starý Google Formulář: odpovědi zůstávají v Google Forms; vrátit ho jde ve
+   `src/nastaveni.js` (`FORMULAR_URL`).
+
+**Otevřené PR od Dependabotu:** hlavní verze (`typescript 7`, `eslint 10`, `react 19`, `vite 8`, `@vitejs/plugin-react 6`,
+`sentence-transformers >=6`…) zavři s komentářem `@dependabot ignore this major version`; seskupené minor/patch PR
+nech být – Dependabot je po pushi přepočítá (`@dependabot recreate`), CI je otestuje a samo sloučí.
+
+---
+
 # v1.1.0: společný standard repozitářů, hlavičky, písma, náhled odkazu
 
 1. **Nahrání na GitHub** – jedna z cest:

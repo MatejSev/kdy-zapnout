@@ -4,6 +4,9 @@ import ReactDOM from 'react-dom/client';
 import '@fontsource-variable/manrope/wght.css';
 import '@fontsource-variable/bricolage-grotesque/opsz.css';
 import App from './app.jsx';
+import { hlidejChyby } from './projekt-manager.js';
+
+hlidejChyby();
 
 ReactDOM.createRoot(document.getElementById('root')).render(<App />);
 

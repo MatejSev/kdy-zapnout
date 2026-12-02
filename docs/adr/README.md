@@ -15,6 +15,7 @@ Rozhodnutí se nemaže; když přestane platit, dostane stav „Nahrazeno ADR-XX
 | [0003](0003-format-kodu.md) | Lint ano, automatický formát kódu zatím ne | Přijato |
 | [0004](0004-bezpecnost-github-actions.md) | Zabezpečení GitHub Actions a dodavatelského řetězce | Přijato |
 | [0005](0005-hosting-tailscale-funnel.md) | Veřejný web přes Tailscale Funnel z domácího serveru | Přijato |
+| [0006](0006-projekt-manager-monitoring-a-nasazeni.md) | Monitoring, zpětná vazba a nasazení přes Projekt manager | Přijato |
 | [0100](0100-cloudflare-workers.md) | Hosting na Cloudflare Workers, sběr dat na GitHub Actions | Přijato |
 | [0101](0101-data-v-gitu.md) | Ceny a kalendáře jako soubory v gitu | Přijato |
 | [0102](0102-nastaveni-bez-uctu.md) | Nastavení jen v prohlížeči, přenos odkazem nebo QR kódem | Přijato |

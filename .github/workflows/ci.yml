@@ -27,6 +27,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: false                 # bez uv.lock (jen uvx zizmor) – nic k ukládání
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -85,3 +87,22 @@ jobs:
           BASE=http://localhost:8787 npm run e2e
       - if: failure()
         run: tail -n 60 /tmp/wrangler.log || true
+
+  automerge:
+    name: Dependabot – sloučit
+    # hlavní verze Dependabot nenabízí (dependabot.yml), takže sem chodí jen minor/patch; sloučí se až po zelených testech
+    needs: [lint, test, e2e]
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write                       # sloučení PR
+      pull-requests: write
+    steps:
+      - name: Sloučit (squash) a smazat větev
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.html_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr merge --squash --delete-branch "$PR"
