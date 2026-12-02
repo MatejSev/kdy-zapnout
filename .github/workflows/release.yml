@@ -1,0 +1,41 @@
+name: Vydání
+# make release V=1.2.0 → git push --follow-tags → CI → kontrola verze → GitHub Release (poznámky z CHANGELOG.md).
+# Web nasazuje Cloudflare sám po každém commitu. Stejný průběh jako ve fotbal-ai (docs/REPO-STANDARD.md).
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+permissions: {}
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    name: GitHub Release
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write                       # vytvoření Release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verze v tagu = VERSION
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "v$(cat VERSION)" = "${TAG}" || { echo "::error::Tag ${TAG} ≠ VERSION $(cat VERSION)"; exit 1; }
+      - name: Poznámky k vydání z CHANGELOG.md
+        run: |
+          awk -v v="## [$(cat VERSION)]" 'index($0, v)==1{f=1; next} /^## \[/{f=0} f' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "::error::CHANGELOG.md nemá záznam pro $(cat VERSION)"; exit 1; }
+      - name: GitHub Release (+ ZIP zdrojů)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          git archive --format=zip --prefix="kdy-zapnout/" -o "kdy-zapnout-${TAG}.zip" HEAD
+          gh release create "${TAG}" "kdy-zapnout-${TAG}.zip" --title "${TAG}" --notes-file notes.md --verify-tag

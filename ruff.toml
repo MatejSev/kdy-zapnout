@@ -1,0 +1,9 @@
+# Nastavení ruff pro pomocné Python skripty (scripts/healthcheck.py, scripts/release.py).
+# Projekt jinak Python nemá, proto ruff.toml místo pyproject.toml; pravidla stejná jako ve fotbal-ai a akcni-kuchar.
+line-length = 140
+target-version = "py311"
+extend-exclude = ["node_modules", "dist"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "E701", "E702", "E731", "E741", "B008", "B905"]

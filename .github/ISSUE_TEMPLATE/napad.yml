@@ -1,0 +1,11 @@
+name: Nápad / vylepšení
+description: Co by projekt zlepšilo
+labels: ["nápad"]
+body:
+  - type: textarea
+    id: napad
+    attributes:
+      label: Nápad
+      description: Co chceš a proč by to pomohlo
+    validations:
+      required: true

@@ -1,0 +1,44 @@
+# Kontroly před každým commitem – stejné ve všech repozitářích (docs/REPO-STANDARD.md).
+#   make setup   (= uv sync && pre-commit install)   ·   ručně: pre-commit run --all-files
+# Verze aktualizuje: pre-commit autoupdate  (CI je stejně zkontroluje znovu)
+default_install_hook_types: [pre-commit]
+# generovaná data (denní sběr cen / akcí z letáků) se nekontrolují ani neupravují
+exclude: ^(public/data/|data/offers/)
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: check-toml
+      - id: check-json
+        exclude: (tsconfig.*\.json|\.vscode/.*)$
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=2000"]
+      - id: detect-private-key
+      - id: end-of-file-fixer
+        exclude: \.(svg|min\.js)$
+      - id: trailing-whitespace
+        exclude: \.md$
+      - id: mixed-line-ending
+        args: [--fix=no]
+        exclude: \.(ps1|bat|cmd)$
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        args: [-S, warning]
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        args: [--offline]          # lokálně bez GitHub API; CI kontroluje i online (známé zranitelné akce)

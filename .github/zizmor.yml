@@ -1,0 +1,4 @@
+# Nastavení zizmor (bezpečnostní kontrola GitHub Actions) – stejné ve všech repozitářích.
+rules:
+  self-repository:
+    disable: true          # ./.github/workflows/… je zavedená a srozumitelná syntaxe; nová „$/…“ zatím ne

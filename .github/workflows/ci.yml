@@ -1,0 +1,87 @@
+name: CI
+# Každý push do main a každý pull request: lint (JavaScript, workflowy, pravidla repozitáře), testy výpočtů,
+# sestavení webu a e2e test v prohlížeči přes `wrangler dev` (stejný Worker a hlavičky jako na Cloudflaru).
+# Stejné joby jako ve fotbal-ai a akcni-kuchar (docs/REPO-STANDARD.md). Volá ho i release.yml.
+# Denní commity s daty (data: ceny …) CI nespouští – testuje je web.yml.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["public/data/**"]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: JavaScript / React (eslint)
+        run: npm run lint
+      - name: Pravidla repozitáře
+        run: npm run test:repo
+      - name: GitHub Actions (zizmor)
+        run: uvx zizmor@1.33.1 --format=github .github/workflows
+        env:
+          GH_TOKEN: ${{ github.token }}      # online audity: známé zranitelné verze akcí
+
+  test:
+    name: Testy (Node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Testy výpočtů, zdrojů a nastavení
+        run: npm test
+      - name: Sestavení webu
+        run: npm run build
+
+  e2e:
+    name: Web (e2e v prohlížeči)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Web přes wrangler dev + Playwright (desktop/mobil, světlý/tmavý, hlavičky, konzole)
+        run: |
+          (npx wrangler dev --port 8787 --ip 127.0.0.1 > /tmp/wrangler.log 2>&1 &)
+          for _ in $(seq 1 30); do curl -sf http://localhost:8787/ >/dev/null && break; sleep 2; done
+          BASE=http://localhost:8787 npm run e2e
+      - if: failure()
+        run: tail -n 60 /tmp/wrangler.log || true

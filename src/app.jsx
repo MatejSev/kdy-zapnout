@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useId } from "react";
 import QRCode from "qrcode";
 import {
   DISTRIBUTORS, DEFAULT_NT_HOURS, OTE_MONTHLY, SYSTEM_FEES,
@@ -267,8 +267,8 @@ export default function App() {
   const tomorrowPrices = useMemo(() => zitraD ? toFinalPrices(zitraD.eur, { ...cfgEff, eurCzk: zitraD.eurCzk }) : null, [zitraD, cfgEff]);
   const isToday = day === "today" || !tomorrowPrices;
   const prices = isToday ? todayPrices : tomorrowPrices;
-  const pvDne = (isToday ? dnesD : zitraD)?.pv ?? [];
-  const pv = useMemo(() => pvDne.map((v) => Math.round((v ?? 0) * cfg.kwp * 100) / 100), [pvDne, cfg.kwp]);
+  const pvDne = (isToday ? dnesD : zitraD)?.pv;
+  const pv = useMemo(() => (pvDne ?? []).map((v) => Math.round((v ?? 0) * cfg.kwp * 100) / 100), [pvDne, cfg.kwp]);
   const baseLoad = useMemo(() => new Array(24).fill(cfg.baseLoadPerHour), [cfg.baseLoadPerHour]);
   const opt = useMemo(() => prices
     ? optimize({ prices, pv, baseLoad, feedIn: cfg.feedIn, appliances, maxKw: cfg.maxKw })
@@ -613,7 +613,7 @@ function SkyHero({ prices, avg, plan, now, isToday, day, setDay, hasTomorrow, ch
     else if (zitraOkno) akce = `Dnes je hotovo. Zítra nejlevněji ${zitraOkno.start.h}:00–${(zitraOkno.end.h + 1) % 24 || 24}:00.`;
     else akce = "Na dnešek je všechno naplánované a hotové.";
   } else {
-    const d = new Date(Date.now() + 864e5);
+    const d = new Date(new Date().getTime() + 864e5);               // zítřek (stav se počítá při každém vykreslení)
     stav = `Zítra, ${DNY_TYDNE[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.`;
     const ok = cheapestWindow(prices, null, 0, 3);
     akce = ok ? `Nejlevněji ${ok.start.h}:00–${(ok.end.h + 1) % 24 || 24}:00.` : `Nejlevněji ${vHodin(minH)}\u00A0${minH}:00.`;
@@ -1003,7 +1003,7 @@ function Prenos({ profil, cfg, appliances }) {
 // ═══ Časté otázky ══════════════════════════════════════════════
 function Otazka({ q, children }) {
   const [otevreno, setOtevreno] = useState(false);
-  const id = useMemo(() => `qa-${Math.random().toString(36).slice(2, 8)}`, []);
+  const id = `qa-${useId().replace(/:/g, "")}`;                    // stabilní id pro aria (i po hydrataci)
   return (
     <div className={otevreno ? "qa qaOpen" : "qa"}>
       <h3 className="qaH">
@@ -1632,7 +1632,7 @@ const fmtCzk = (n) =>
     maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 2 }).format(n);
 const clamp = (n, a, b) => Math.min(b, Math.max(a, Number.isFinite(n) ? n : a));
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Manrope:wght@400;500;600;700&display=swap');
+/* písma jsou přibalená (src/main.jsx, @fontsource) – žádné načítání z Google Fonts */
 
 /* ── barvy: světlý a tmavý vzhled ─────────────────────────── */
 .app{
@@ -1640,7 +1640,7 @@ const CSS = `
   --save:#0E7C5A; --saveSoft:#E3F4EC; --peak:#C4531C; --sun:#F0B429;
   --warnBg:#FBEDE4; --warnInk:#7A3412; --barBg:#E9EEF4;
   --t0:#0E7C5A; --t0i:#fff; --t1:#C3E8D6; --t1i:#0B4A37; --t2:#EAEFF5; --t2i:#141B2B; --t3:#F6D8C5; --t3i:#6E2C0C; --t4:#C4531C; --t4i:#fff;
-  --display:'Bricolage Grotesque',system-ui,sans-serif; --body:'Manrope',system-ui,sans-serif;
+  --display:'Bricolage Grotesque Variable',system-ui,sans-serif; --body:'Manrope Variable',system-ui,sans-serif;
   color-scheme:light;
 }
 .app[data-theme="dark"]{

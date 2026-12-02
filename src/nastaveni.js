@@ -14,7 +14,7 @@
  * POZOR: na GitHub Pages skutečný paywall udělat nejde. Stránka je
  * statická, takže zámek v prohlížeči jde obejít, a podmínky GitHub
  * Pages navíc placenou službu nepovolují. Než přepneš na "placene",
- * přesuň web na Cloudflare Pages (viz NAVOD.md, část Premium za peníze).
+ * přesuň web na Cloudflare Pages (viz docs/NASTAVENI.md, část Premium za peníze).
  */
 export const PREMIUM_REZIM = "zdarma";
 
@@ -34,6 +34,13 @@ export const PREMIUM_CENA = 149;
 export const PLATBA_URL = "";
 
 /**
+ * Veřejná adresa webu (s lomítkem na konci). Použije se pro náhled při
+ * sdílení (Facebook, Messenger…) a v odkazech z Telegramu, když není
+ * nastavená proměnná SITE_URL. Prázdné = odvodí se z GitHubu.
+ */
+export const WEB_ADRESA = "https://kdyzapnout.tachynous.workers.dev/";
+
+/**
  * Odkaz na formulář pro zpětnou vazbu nebo zájem o novinky.
  * Stačí Google Formulář nebo tally.so. Prázdné = tlačítko se neukáže.
  * Když sbíráš e-maily, potřebuješ k tomu podle GDPR krátké poučení.
@@ -51,7 +58,7 @@ export const GOATCOUNTER_KOD = "kdy-zapnout";
 /**
  * Veřejný odkaz na telegramový kanál s denním plánem, třeba
  * "https://t.me/kdyzapnout". Prázdné = odkaz se na stránce neukáže.
- * Jak kanál založit a propojit, je v NAVOD.md (část C.5).
+ * Jak kanál založit a propojit, je v docs/NASTAVENI.md (část C.5).
  */
 export const TELEGRAM_URL = "";
 
@@ -61,7 +68,7 @@ export const TELEGRAM_URL = "";
  * Spotová cena je pro všechny stejná (z OTE). Dodavatelé se liší jen
  * tím, kolik si k ní přirazí. Hodnoty se mění a nejsou nikde ve
  * strojově čitelné podobě, proto tu NEJSOU vymyšlené — doplň je
- * z ceníků dodavatelů (prompt na dohledání je v NAVOD.md).
+ * z ceníků dodavatelů (prompt na dohledání je v docs/NASTAVENI.md).
  *
  * marze: Kč za kWh BEZ DPH, přičítá se ke každé kWh
  * mesicne: Kč za měsíc BEZ DPH, jen pro informaci (do plánu nevstupuje)

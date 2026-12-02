@@ -277,7 +277,7 @@ export const pad = (h) => `${String(h).padStart(2, "0")}:00`;
 export const dni = (n) => `${n} ${n === 1 ? "den" : n >= 2 && n <= 4 ? "dny" : "dní"}`;
 export const czDate = (iso) => {
   if (!iso) return "";
-  const [y, m, d] = iso.split("-");
+  const [, m, d] = iso.split("-");
   return `${Number(d)}. ${Number(m)}.`;
 };
 

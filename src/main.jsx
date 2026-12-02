@@ -1,5 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+// písma přímo z webu (rychlejší, bez předávání IP adres návštěvníků Googlu); prohlížeč stáhne jen latinku
+import '@fontsource-variable/manrope/wght.css';
+import '@fontsource-variable/bricolage-grotesque/opsz.css';
 import App from './app.jsx';
 
 ReactDOM.createRoot(document.getElementById('root')).render(<App />);

@@ -1,0 +1,58 @@
+name: Dostupnost webu
+# Kontrola zvenku: stránka, hlavičky a čerstvé ceny (dnešek, po 15. hodině i zítřek).
+# Při výpadku: jedno GitHub issue (e-mail) + ntfy do mobilu, po obnovení se issue samo zavře. Stejný mechanismus jako ve fotbal-ai a akcni-kuchar (docs/REPO-STANDARD.md).
+# Nastavení (Settings → Secrets and variables → Actions): proměnná SITE_URL, volitelně tajemství NTFY_URL.
+on:
+  schedule:
+    - cron: "17 */2 * * *"                # každé 2 h; data se mění jednou denně
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Kontrola webu
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write                         # issue při výpadku / zavření po obnovení
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/healthcheck.py
+          sparse-checkout-cone-mode: false
+      - name: Kontrola
+        id: check
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://kdyzapnout.tachynous.workers.dev' }}
+        run: |
+          set +e
+          python3 scripts/healthcheck.py "${SITE_URL}" > report.md
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          cat report.md
+      - name: Issue a ntfy při výpadku / zavřít po obnovení
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+          STATUS: ${{ steps.check.outputs.status }}
+        run: |
+          label="výpadek"
+          gh label create "$label" --color B60205 --description "Automatický monitoring webu" 2>/dev/null || true
+          open=$(gh issue list --label "$label" --state open --json number --jq '.[0].number')
+          if [ "$STATUS" != "0" ]; then
+            if [ -z "$open" ]; then                  # jedno issue a jedna notifikace na výpadek, další běhy nespamují
+              gh issue create --title "Web nefunguje správně" --label "$label" --body-file report.md
+              [ -n "${NTFY_URL}" ] && curl -fsS -H "Title: Kdy zapnout - web nefunguje" -H "Priority: 4" \
+                -H "Tags: rotating_light" --data-binary @report.md "${NTFY_URL}" >/dev/null || true
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "✅ Obnoveno – $(date -u '+%Y-%m-%d %H:%M') UTC"
+            [ -n "${NTFY_URL}" ] && curl -fsS -H "Title: Kdy zapnout - web zase funguje" -H "Tags: white_check_mark" \
+              -d "Kontrola z GitHubu: vše v pořádku" "${NTFY_URL}" >/dev/null || true
+          fi

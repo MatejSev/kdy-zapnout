@@ -1,8 +1,14 @@
-// Plná adresa webu. Na GitHubu se odvodí z názvu repozitáře (proměnná
-// GITHUB_REPOSITORY je tam vždy), vlastní doménu jde nastavit v SITE_URL.
-export function adresaWebu(env = process.env) {
-  const vlastni = env.SITE_URL;
-  if (vlastni) return vlastni.endsWith('/') ? vlastni : `${vlastni}/`;
+// Plná adresa webu pro náhled při sdílení a odkazy z Telegramu.
+// Pořadí: proměnná SITE_URL → WEB_ADRESA ze src/nastaveni.js → odvození z GitHubu
+// (proměnná GITHUB_REPOSITORY je tam vždy). Na Cloudflaru GitHub proměnné nejsou,
+// proto je výchozí adresa v nastavení – jinak by náhled odkazu neměl obrázek.
+import { WEB_ADRESA } from '../src/nastaveni.js';
+
+const sLomitkem = (a) => (a.endsWith('/') ? a : `${a}/`);
+
+export function adresaWebu(env = process.env, vychozi = WEB_ADRESA) {
+  if (env.SITE_URL) return sLomitkem(env.SITE_URL);
+  if (vychozi) return sLomitkem(vychozi);
   const repo = env.GITHUB_REPOSITORY; // "vlastnik/nazev"
   if (repo && repo.includes('/')) {
     const [vlastnik, nazev] = repo.split('/');

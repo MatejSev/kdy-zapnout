@@ -1,0 +1,15 @@
+# Hledání tajných údajů (klíče, tokeny, hesla) – pre-commit i CI. Stejné ve všech repozitářích.
+# Výchozí pravidla gitleaks + výjimky pro testovací data a zámky závislostí.
+title = "gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Testovací data, ukázkové konfigurace a zámky závislostí"
+paths = [
+  '''(^|/)tests/fixtures/''',
+  '''(^|/)uv\.lock$''',
+  '''(^|/)package-lock\.json$''',
+  '''\.example$''',
+]

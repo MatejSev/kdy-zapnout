@@ -1,23 +1,49 @@
 {
   "name": "kdy-zapnout",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "description": "Plánovač spotřeby podle spotové ceny elektřiny (Cloudflare Worker + statický web).",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "dev:worker": "wrangler dev",
     "test": "node test/test.mjs",
+    "test:repo": "node test/repo.mjs",
+    "lint": "eslint .",
+    "e2e": "node test/e2e.mjs",
     "sber": "node scripts/sber.mjs",
     "kontrola": "node scripts/kontrola-roku.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/manrope": "^5.3.0",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.1",
-    "vite": "^5.4.0"
+    "@eslint/js": "^9.39.5",
+    "@vitejs/plugin-react": "^5.2.0",
+    "c8": "^12.0.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
+    "playwright": "^1.65.2",
+    "vite": "^7.3.8",
+    "wrangler": "^4.170.0",
+    "yaml": "^2.9.1"
+  },
+  "overrides": {
+    "ws": "^8.23.0",
+    "test-exclude": {
+      "glob": "^14.0.7",
+      "minimatch": "^11.0.10"
+    }
   }
 }

@@ -2,7 +2,7 @@
 // telegram.mjs — denní plán do telegramového kanálu (nepovinné)
 //
 // Zapne se jen tehdy, když jsou na GitHubu nastavená tajemství
-// TELEGRAM_TOKEN a TELEGRAM_CHAT (viz NAVOD.md, část C.5).
+// TELEGRAM_TOKEN a TELEGRAM_CHAT (viz docs/NASTAVENI.md, část C.5).
 // Posílá se jednou denně, když se poprvé stáhnou zítřejší ceny.
 // ───────────────────────────────────────────────────────────────
 

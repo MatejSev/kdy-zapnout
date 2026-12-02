@@ -1,8 +1,10 @@
 # ─────────────────────────────────────────────────────────────────
-# Ceny a web — celá automatizace na jednom místě
+# Ceny a web — denní sběr cen a záložní web na GitHub Pages
 #
-# Každý den:  stáhne ceny z OTE → otestuje kód → přestaví web → zveřejní
-# Při změně:  totéž, když nahraješ nový kód
+# Každý den:  stáhne ceny z OTE → otestuje kód → uloží data do gitu
+#             → přestaví web → zveřejní zálohu na GitHub Pages
+# Cloudflare: hlavní web (kdyzapnout.*.workers.dev) si Cloudflare
+#             přestaví sám po každém commitu, tedy i po uložení dat
 # Při chybě:  GitHub ti pošle e-mail, web běží dál s posledními daty
 #
 # Když selže krok "nasazeni" s hláškou "not acquired by Runner" nebo
@@ -23,10 +25,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: write   # uložit nasbíraná data zpět do repozitáře
-  pages: write      # zveřejnit web
-  id-token: write
+permissions: {}
 
 concurrency:
   group: web
@@ -37,17 +36,21 @@ jobs:
     runs-on: ubuntu-latest
     # bez limitu by zaseknutý běh čekal až 6 hodin a blokoval další
     timeout-minutes: 15
+    permissions:
+      contents: write   # uložit nasbíraná data zpět do repozitáře
     outputs:
       sber: ${{ steps.sber.outcome }}
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 24
+          persist-credentials: true          # tento job pushuje nasbíraná data
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
 
       # Když testy neprojdou, dál se nepokračuje a na webu zůstane
       # poslední funkční verze.
@@ -60,9 +63,9 @@ jobs:
         id: sber
         continue-on-error: true
         env:
-          # nepovinné: záložní zdroj ENTSO-E, když OTE selže (viz NAVOD.md)
+          # nepovinné: záložní zdroj ENTSO-E, když OTE selže (viz docs/NASTAVENI.md)
           ENTSOE_TOKEN: ${{ secrets.ENTSOE_TOKEN }}
-          # nepovinné: denní plán do telegramového kanálu (viz NAVOD.md)
+          # nepovinné: denní plán do telegramového kanálu (viz docs/NASTAVENI.md)
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
           SITE_URL: ${{ vars.SITE_URL }}
@@ -76,18 +79,18 @@ jobs:
           if git diff --cached --quiet; then
             echo "Žádná nová data."
           else
-            git commit -m "Ceny $(TZ=Europe/Prague date +%F)"
+            git commit -m "data: ceny $(TZ=Europe/Prague date +%F)"
             git pull --rebase origin main
             git push
           fi
 
       - name: Sestavení webu
         env:
-          # vlastní doména pro náhled při sdílení; prázdné = odvodí se z GitHubu
+          # adresa pro náhled při sdílení; prázdné = WEB_ADRESA ze src/nastaveni.js
           SITE_URL: ${{ vars.SITE_URL }}
         run: npm run build
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
 
@@ -95,12 +98,15 @@ jobs:
     needs: sestaveni
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      pages: write      # zveřejnit zálohu webu na GitHub Pages
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.nasazeni.outputs.page_url }}
     steps:
       - id: nasazeni
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
       - name: Hlášení, že sběr selhal
         if: needs.sestaveni.outputs.sber != 'success'
@@ -112,10 +118,14 @@ jobs:
   kontrola-cen:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 24
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
       - name: Jsou ceny distribuce pro letošní rok?
         run: npm run kontrola

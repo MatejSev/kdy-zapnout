@@ -1,0 +1,3 @@
+# Společná nastavení shellcheck (CI, pre-commit, make lint)
+# SC1111: české uvozovky „…“ v textech jsou záměr
+disable=SC1111

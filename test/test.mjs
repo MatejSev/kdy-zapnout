@@ -31,7 +31,6 @@ const t = (nazev, fn) => {
     pass(nazev);
   } catch (e) { fail(nazev, e); }
 };
-const den = (arr) => arr;
 const cfg = { distributor: 'CEZ', rate: 'D02d', margin: 0, marginPct: 0, systemFees: SYSTEM_FEES,
   kwp: 0, feedIn: 0, baseLoadPerHour: 0, eurCzk: 25 };
 
@@ -400,12 +399,16 @@ t('odmítnutí Telegramem je chyba s vysvětlením', async () => {
 
 console.log('\nadresa webu a instalace do telefonu:');
 t('adresa z repozitáře, vlastník malými písmeny', () =>
-  assert.strictEqual(adresaWebu({ GITHUB_REPOSITORY: 'Jakub/kdy-zapnout' }), 'https://jakub.github.io/kdy-zapnout/'));
+  assert.strictEqual(adresaWebu({ GITHUB_REPOSITORY: 'Jakub/kdy-zapnout' }, ''), 'https://jakub.github.io/kdy-zapnout/'));
 t('vlastní doména má přednost a dostane lomítko', () =>
-  assert.strictEqual(adresaWebu({ SITE_URL: 'https://kdyzapnout.cz', GITHUB_REPOSITORY: 'a/b' }), 'https://kdyzapnout.cz/'));
+  assert.strictEqual(adresaWebu({ SITE_URL: 'https://kdyzapnout.cz', GITHUB_REPOSITORY: 'a/b' }, 'https://jina.cz/'), 'https://kdyzapnout.cz/'));
 t('repozitář jmeno.github.io leží na kořeni domény', () =>
-  assert.strictEqual(adresaWebu({ GITHUB_REPOSITORY: 'Jakub/jakub.github.io' }), 'https://jakub.github.io/'));
-t('lokálně bez proměnných prázdná adresa', () => assert.strictEqual(adresaWebu({}), ''));
+  assert.strictEqual(adresaWebu({ GITHUB_REPOSITORY: 'Jakub/jakub.github.io' }, ''), 'https://jakub.github.io/'));
+t('bez proměnných a bez výchozí adresy prázdná adresa', () => assert.strictEqual(adresaWebu({}, ''), ''));
+t('bez proměnných platí adresa z nastavení (Cloudflare build)', () => {
+  assert.strictEqual(adresaWebu({ GITHUB_REPOSITORY: 'a/b' }, 'https://kdyzapnout.example.workers.dev'), 'https://kdyzapnout.example.workers.dev/');
+  assert.ok(adresaWebu({}).startsWith('https://'), 'WEB_ADRESA v nastaveni.js má být plná https adresa');
+});
 t('manifest aplikace je platný a ikony existují', () => {
   const m = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
   assert.ok(m.name && m.start_url && m.display === 'standalone');

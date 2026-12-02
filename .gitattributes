@@ -1,0 +1,24 @@
+# Stejné ve všech repozitářích (docs/REPO-STANDARD.md): v gitu vždy LF, binární soubory se nediffují
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+*.parquet binary
+*.sqlite binary
+*.db binary
+*.gz binary
+*.zip binary
+
+# generované soubory: v PR sbalené, nepočítají se do statistik jazyků
+uv.lock linguist-generated=true -diff
+package-lock.json linguist-generated=true -diff

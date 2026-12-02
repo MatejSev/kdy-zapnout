@@ -1,0 +1,42 @@
+# ── společné (stejné ve všech repozitářích, docs/REPO-STANDARD.md) ─────────────────────────────
+# tajné údaje – nikdy do gitu (výjimky: *.example)
+.env
+.env.*
+!.env*.example
+*.pem
+*.key
+*_key
+id_rsa*
+id_ed25519*
+secrets/
+# prostředí a mezipaměti
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+coverage/
+node_modules/
+*.tsbuildinfo
+# editory a systém
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.log
+*.tmp
+*.part
+*.zip
+
+# ── projekt: kdy-zapnout ─────────────────────────────────────────────────────────────────────
+# sestavený web a lokální Cloudflare (wrangler dev)
+dist/
+.wrangler/
+.dev.vars

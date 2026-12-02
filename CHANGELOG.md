@@ -1,0 +1,39 @@
+# Changelog
+
+Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/), verze podle
+[Semantic Versioning](https://semver.org/lang/cs/): **MAJOR** = nekompatibilní změna (formát dat, nastavení),
+**MINOR** = nová funkce, **PATCH** = oprava. Kroky pro nasazení jednotlivých verzí: [`docs/POSTUP.md`](docs/POSTUP.md).
+
+## [Nevydáno]
+
+## [1.1.0] - 2026-12-02
+### Přidáno
+- **Společný standard repozitářů** s projekty fotbal-ai a akcni-kuchar ([docs/REPO-STANDARD.md](docs/REPO-STANDARD.md)):
+  stejné soubory, příkazy `make`, kontroly, proces vydání a bezpečnostní pravidla; hlídá je `test/repo.mjs`.
+- **Bezpečnostní hlavičky webu** na Cloudflaru (Content-Security-Policy, HSTS, X-Frame-Options, nosniff,
+  Referrer-Policy, Permissions-Policy, COOP) – soubor `dist/_headers` vzniká při sestavení podle `src/nastaveni.js`.
+- **CI** (`ci.yml`): ESLint, pravidla repozitáře, zizmor, testy, sestavení a e2e test v prohlížeči přes
+  `wrangler dev` (desktop i mobil, světlý i tmavý vzhled, hlavičky, chyby v konzoli, přetékání).
+- **Kontrola dostupnosti zvenku** (`uptime.yml`, každé 2 h): stránka, hlavičky, dnešní a odpoledne i zítřejší ceny
+  → GitHub issue + ntfy, po obnovení se samo zavře.
+- `security.yml` (gitleaks, npm audit), `release.yml` (GitHub Release z tagu), Dependabot, CODEOWNERS, šablony,
+  `Makefile`, pre-commit, `VERSION`, dokumentace v `docs/` (architektura, vývoj, provoz, nastavení, ADR).
+- Pokrytí kódu testy (`make cov`, ~94 % řádků).
+### Změněno
+- **Písma přímo z webu** místo Google Fonts – rychlejší první vykreslení a žádné předávání IP adres návštěvníků
+  Googlu (GDPR).
+- Vite 5 → 7 a @vitejs/plugin-react 5 (opravené zranitelnosti esbuild a source-map-js); `npm audit` bez nálezů.
+- GitHub Actions na nejnovějších verzích připnutých na SHA commitu, minimální oprávnění po jobech
+  (zápis jen tam, kde se ukládají data / nasazuje Pages).
+- Commity dat mají tvar `data: ceny RRRR-MM-DD` (Conventional Commits).
+- `NAVOD.md` rozdělen do `docs/RUNBOOK.md` (provoz) a `docs/NASTAVENI.md` (nastavení, premium, propagace).
+### Opraveno
+- **Náhled odkazu při sdílení na Cloudflaru neměl obrázek** (`og:url` prázdné, `og:image` relativní), protože
+  při sestavení na Cloudflaru chybí proměnné GitHubu. Nově `WEB_ADRESA` v `src/nastaveni.js`.
+- Drobnosti z ESLintu: nepoužité proměnné, náhodné `id` v časté otázce nahrazeno stabilním `useId`.
+
+## [1.0.0]
+Stav před zavedením číslování verzí (do 1. 12. 2026).
+- Plánovač podle spotových cen OTE (záloha ENTSO-E), přepočet na cenu za kWh včetně distribuce, plán spotřebičů
+  se souběhem a limitem příkonu, úspory, kalendáře k odběru, export, přenos nastavení QR kódem, PWA, Telegram,
+  GoatCounter, Cloudflare Worker doplňující zítřejší ceny.

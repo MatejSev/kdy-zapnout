@@ -93,7 +93,8 @@ export default {
       const doplneno = await doplnLatest(latest, { ziskej: (d) => denSMezipameti(d, ctx) });
       if (doplneno === latest) return statika;
       return new Response(JSON.stringify(doplneno), {
-        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff' },
       });
     } catch {
       return statika; // radši starší data než žádná

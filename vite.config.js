@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { adresaWebu } from './scripts/adresa.mjs';
+import { bezpecnostniHlavicky } from './scripts/hlavicky.mjs';
 
 // Plná adresa webu je potřeba pro náhled při sdílení: Facebook a spol.
 // u obrázku neberou relativní cestu. Viz scripts/adresa.mjs.
@@ -10,5 +11,7 @@ export default defineConfig({
   plugins: [
     react(),
     { name: 'adresa-webu', transformIndexHtml: (html) => html.replaceAll('__SITE_URL__', adresaWebu()) },
+    // dist/_headers: bezpečnostní hlavičky pro Cloudflare (Content-Security-Policy podle nastaveni.js)
+    { name: 'hlavicky', generateBundle() { this.emitFile({ type: 'asset', fileName: '_headers', source: bezpecnostniHlavicky() }); } },
   ],
 });
