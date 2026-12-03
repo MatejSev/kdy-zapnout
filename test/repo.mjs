@@ -108,6 +108,20 @@ t('CI: Dependabot PR se sloučí samo až po zelených testech', () => {
 t('uptime.yml jen ručně (průběžně hlídá Projekt manager)', () => {
   assert.ok(!('schedule' in yamlSoubor('.github/workflows/uptime.yml').on));
 });
+t('volané workflowy nežádají víc práv, než dostanou (jinak startup_failure)', () => {
+  const rank = { none: 0, read: 1, write: 2 };
+  for (const f of readdirSync(join(ROOT, '.github/workflows'))) {
+    for (const [jmeno, job] of Object.entries(yamlSoubor(`.github/workflows/${f}`).jobs || {})) {
+      if (!String(job.uses || '').startsWith('./.github/workflows/')) continue;
+      const dano = job.permissions || {};
+      for (const [cj, cjob] of Object.entries(yamlSoubor(job.uses.slice(2)).jobs || {})) {
+        for (const [scope, uroven] of Object.entries(cjob.permissions || {})) {
+          assert.ok(rank[dano[scope] || 'none'] >= rank[uroven], `${f}:${jmeno} → ${job.uses} job ${cj} chce ${scope}: ${uroven}`);
+        }
+      }
+    }
+  }
+});
 t('gitleaks smí číst PR', () => {
   assert.strictEqual(yamlSoubor('.github/workflows/security.yml').jobs.secrets.permissions['pull-requests'], 'read');
 });

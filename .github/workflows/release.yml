@@ -9,8 +9,12 @@ permissions: {}
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
+    # Volaný workflow nesmí chtít víc práv, než mu volající dá – jinak GitHub běh vůbec nespustí („startup_failure“).
+    # ci.yml má job automerge (contents/pull-requests: write); tady se přeskočí (běží jen pro PR od Dependabotu)
+    # a ostatní joby si berou jen contents: read. Hlídá test pravidel repozitáře.
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
 
   release:
     name: GitHub Release

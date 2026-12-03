@@ -1,6 +1,6 @@
 # Kdy zapnout: kompletní přehled projektu (předávací dokument)
 
-> **Pro AI v novém chatu:** stav k **2. 12. 2026**, verze **v1.2.1** (`VERSION`), standard repozitářů **S2**. Repozitář je veřejný:
+> **Pro AI v novém chatu:** stav k **2. 12. 2026**, verze **v1.2.2** (`VERSION`), standard repozitářů **S2**. Repozitář je veřejný:
 > <https://github.com/MatejSev/kdy-zapnout>. Má stejnou strukturu a pravidla jako projekty fotbal-ai a akcni-kuchar
 > (`docs/REPO-STANDARD.md`). Kapitola 9 říká, jak navázat.
 
@@ -74,6 +74,7 @@ public/   data/ (ceny, latest.json, kalendáře) ikony manifest sw.js og.png
 
 - do 1. 12. 2026: vznik, GitHub Pages, přesun na Cloudflare Workers, Worker pro zítřejší ceny, nový vzhled,
   QR přenos nastavení, Telegram, GoatCounter.
+- **v1.2.2 (3. 12. 2026):** Vydání se zase spouští (práva pro volaný `ci.yml`).
 - **v1.2.1 (2. 12. 2026):** Vite 8 + `@vitejs/plugin-react` 6 + ESLint 10 (React zůstává 18); záloha na GitHub Pages jen s proměnnou `ZALOHA_PAGES`; `git pull --autostash` při ukládání dat.
 - **v1.2.0 (2. 12. 2026):** Projekt manager (chyby JS `src/projekt-manager.js`, formulář zpětné vazby, `version.json` z `scripts/verze.mjs`), standard S2 (Dependabot měsíčně jen minor/patch + automatické sloučení, uptime jen ručně).
 - **v1.1.0 (2. 12. 2026):** společný standard repozitářů, bezpečnostní hlavičky, písma z webu, Vite 7
@@ -81,7 +82,7 @@ public/   data/ (ceny, latest.json, kalendáře) ikony manifest sw.js og.png
 
 ## 8. Otevřené úkoly a omezení
 
-- **Majitel:** nasadit v1.2.1 a Projekt manager (`docs/POSTUP.md`), nastavit GitHub (Rulesets s výjimkou pro Actions, Dependabot,
+- **Majitel:** nasadit v1.2.2 a Projekt manager (`docs/POSTUP.md`), nastavit GitHub (Rulesets s výjimkou pro Actions, Dependabot,
   `NTFY_URL`), ověřit Cloudflare build (`NODE_VERSION=24`), náhled odkazu ve Facebook Sharing Debuggeru.
 - **Volitelně:** `ENTSOE_TOKEN` (záložní zdroj), Telegram kanál, přirážky dodavatelů, vlastní doména.
 - **Možná vylepšení:** React 19 (+24 kB gzip – zatím ne), Vite 8, napojení na chytré zásuvky / Home Assistant,

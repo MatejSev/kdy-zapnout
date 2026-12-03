@@ -84,6 +84,9 @@ Stejné názvy cílů ve všech repozitářích. Potřeba: [uv](https://docs.ast
 - **GitHub Actions:** výchozí `permissions: {}`, každý job jen to, co potřebuje; akce **připnuté na SHA** commitu
   (Dependabot je aktualizuje); `persist-credentials: false` u checkoutu (kromě jobů, které pushují); `timeout-minutes`
   u každého jobu; zizmor v CI.
+- **Volané workflowy** (`uses: ./.github/workflows/ci.yml` ve Vydání / Nasazení): volající job musí dát aspoň taková
+  `permissions`, jaká chce kterýkoli job volaného workflow (i přeskočený `automerge`) – jinak GitHub běh vůbec nespustí
+  (`startup_failure`, bez logu). Hlídá test pravidel repozitáře.
 - **Závislosti:** přesné verze v `uv.lock` / `package-lock.json`; Dependabot jednou měsíčně, seskupeně, jen minor/patch,
   s týdenním odstupem (`cooldown`) – čerstvě vydaný (možná napadený) balíček se nenasadí hned. Zelený PR od
   Dependabotu sloučí CI samo (job `automerge`); **hlavní verze** (React 19, ESLint 10…) Dependabot neotevírá –

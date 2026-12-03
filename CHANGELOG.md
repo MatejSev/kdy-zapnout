@@ -6,6 +6,13 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.2.2] - 2026-12-03
+
+### Opraveno
+- Workflow **Vydání** (a v akcni-kuchar i **Nasazení**) se vůbec nespustil („startup_failure“): volá `ci.yml`, jehož job
+  `automerge` chce `contents/pull-requests: write`, ale volající mu dával jen `contents: read`. Volající teď práva dává
+  (automerge se při vydání přeskočí); nový test pravidel repozitáře hlídá, aby se to nevrátilo.
+
 ## [1.2.1] - 2026-12-02
 
 ### Změněno
