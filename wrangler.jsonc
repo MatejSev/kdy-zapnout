@@ -1,9 +1,9 @@
-// Nastavení pro Cloudflare: web je hotová statická stránka ve složce dist.
-// Díky tomuhle souboru se Cloudflare nesnaží projekt nastavovat sám.
+﻿// NastavenĂ­ pro Cloudflare: web je hotovĂˇ statickĂˇ strĂˇnka ve sloĹľce dist.
+// DĂ­ky tomuhle souboru se Cloudflare nesnaĹľĂ­ projekt nastavovat sĂˇm.
 //
-// src/worker.js obsluhuje jen data/latest.json (když v něm chybí
-// zítřejší ceny, doplní je rovnou z OTE) a /api/push/* (upozornění
-// do telefonu). Všechno ostatní jde přímo ze složky dist.
+// src/worker.js obsluhuje jen data/latest.json (kdyĹľ v nÄ›m chybĂ­
+// zĂ­tĹ™ejĹˇĂ­ ceny, doplnĂ­ je rovnou z OTE) a /api/push/* (upozornÄ›nĂ­
+// do telefonu). VĹˇechno ostatnĂ­ jde pĹ™Ă­mo ze sloĹľky dist.
 {
   "name": "kdyzapnout",
   "compatibility_date": "2026-10-01",
@@ -13,11 +13,12 @@
     "binding": "ASSETS",
     "run_worker_first": ["/data/latest.json", "/api/*"]
   },
-  // Upozornění: každou hodinu v :55 (čas UTC, ale počítá se v českém čase).
-  // Bez KV ODBERY a tajemství VAPID_SOUKROMY běh hned skončí, nic nestojí.
+  // UpozornÄ›nĂ­: kaĹľdou hodinu v :55 (ÄŤas UTC, ale poÄŤĂ­tĂˇ se v ÄŤeskĂ©m ÄŤase).
+  // Bez KV ODBERY a tajemstvĂ­ VAPID_SOUKROMY bÄ›h hned skonÄŤĂ­, nic nestojĂ­.
   "triggers": { "crons": ["55 * * * *"] },
-  // Odběry upozornění. Postup v docs/POSTUP.md (v1.3.0): vytvoř KV „kdyzapnout-odbery“,
-  // vlož sem jeho ID a odkomentuj. Bez toho web funguje, jen bez upozornění.
-  // "kv_namespaces": [{ "binding": "ODBERY", "id": "SEM_ID_Z_CLOUDFLARU" }],
+  // OdbÄ›ry upozornÄ›nĂ­. Postup v docs/POSTUP.md (v1.3.0): vytvoĹ™ KV â€žkdyzapnout-odberyâ€ś,
+  // vloĹľ sem jeho ID a odkomentuj. Bez toho web funguje, jen bez upozornÄ›nĂ­.
+  "kv_namespaces": [{ "binding": "ODBERY", "id": "6b2617210fee4cf39dd0ae5a47d3ee4d" }],
   "observability": { "enabled": true }
 }
+
