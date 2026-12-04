@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "Kdy zapnout",
   "short_name": "Kdy zapnout",
   "description": "Kdy dnes zapnout bojler, pračku a nabít auto, aby to vyšlo nejlevněji.",
@@ -9,8 +10,83 @@
   "background_color": "#F3F6F9",
   "theme_color": "#121A2E",
   "icons": [
-    { "src": "ikona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "ikona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "ikona-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "ikona-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "ikona-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "ikona-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": [
+    "utilities",
+    "lifestyle"
+  ],
+  "dir": "ltr",
+  "prefer_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "Plán na zítřek",
+      "short_name": "Zítřek",
+      "url": "./?den=zitra",
+      "icons": [
+        {
+          "src": "ikona-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Ceny po hodinách",
+      "short_name": "Ceny",
+      "url": "./#ceny",
+      "icons": [
+        {
+          "src": "ikona-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Kolik ušetřím",
+      "short_name": "Úspory",
+      "url": "./#uspory",
+      "icons": [
+        {
+          "src": "ikona-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshot-mobil.png",
+      "sizes": "750x1624",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Plán na dnes: kdy zapnout bojler, pračku a myčku"
+    },
+    {
+      "src": "screenshot-pocitac.png",
+      "sizes": "1920x1080",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Ceny elektřiny po hodinách a plán spotřebičů"
+    }
   ]
 }

@@ -30,6 +30,12 @@ const prohlizec = await chromium.launch(process.env.PW_CHROME ? { executablePath
   check(!!data && typeof data.days === 'object' && Object.keys(data.days).length > 0, 'data/latest.json obsahuje dny');
   const m = await ctx.request.get(`${BASE}/manifest.webmanifest`);
   check(m.ok(), 'manifest aplikace');
+  const manifest = m.ok() ? await m.json() : { screenshots: [] };
+  const obrazky = await Promise.all((manifest.screenshots || []).map((s) => ctx.request.get(`${BASE}/${s.src}`)));
+  check(obrazky.length >= 2 && obrazky.every((r) => r.ok()), 'screenshoty z manifestu existují');
+  check((await ctx.request.get(`${BASE}/version.json`)).ok(), 'version.json (kontrola nové verze)');
+  const api = await ctx.request.post(`${BASE}/api/push/odber`, { data: {}, headers: { origin: BASE } });
+  check([403, 503, 400].includes(api.status()), `API upozornění odpovídá (${api.status()}), ne stránkou`);
   await ctx.close();
 }
 
@@ -67,6 +73,18 @@ for (const [nazev, nastaveni] of zarizeni) {
     await page.getByRole('button', { name: 'Přepnout světlý nebo tmavý vzhled' }).click();
     const po = await page.evaluate(() => document.querySelector('.app')?.dataset.theme || '');
     check(pred !== po, `${p} přepnutí vzhledu`);
+
+    if (nazev === 'mobil' && motiv === 'light') {
+      // iPhone při druhé návštěvě: proužek „Přidej si na plochu“ s návodem, po zavření zmizí
+      await page.evaluate(() => localStorage.setItem('kdyzapnout:navstevy', '5'));
+      await page.reload({ waitUntil: 'networkidle' });
+      const prouzek = page.locator('.pwaBar');
+      check(await prouzek.isVisible(), `${p} nabídka přidání na plochu`);
+      await page.getByRole('button', { name: 'Jak na to' }).click();
+      check(await page.locator('.pwaNavod').isVisible(), `${p} návod pro iPhone`);
+      await page.getByRole('button', { name: 'Teď ne' }).click();
+      check(await prouzek.count() === 0, `${p} nabídka po zavření zmizí`);
+    }
 
     check(konzole.length === 0, `${p} bez chyb v konzoli${konzole.length ? `: ${konzole.slice(0, 3).map((t) => t.slice(0, 200)).join(' | ')}` : ''}`);
     await ctx.close();

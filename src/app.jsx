@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useId } from "react";
 import QRCode from "qrcode";
 import {
-  DISTRIBUTORS, DEFAULT_NT_HOURS, OTE_MONTHLY, SYSTEM_FEES,
+  DISTRIBUTORS, DEFAULT_NT_HOURS, OTE_MONTHLY,
 } from "./tarify.js";
 import {
   toFinalPrices, optimize, actionFor, odpocet, dayCharacter, buildIcs, isoDay,
@@ -9,11 +9,16 @@ import {
   PROFILY, VYCHOZI_PROFIL, mesicniPrehled, csvHodiny, csvDny, srovnaniSFixem,
   SABLONY, novySpotrebic, doplnSpotrebice, prepniKonflikt, odeberSpotrebic,
   zakodujNastaveni, dekodujNastaveni, vHodin, pocetSpotrebicu,
+  VYCHOZI_NASTAVENI, efektivniMarze as efektivniMarzeZ,
 } from "./logika.js";
 import {
-  PREMIUM_CENA, PLATBA_URL, FORMULAR_URL, GOATCOUNTER_KOD, DODAVATELE, TELEGRAM_URL, ZKUSEBNI_VERZE,
+  PREMIUM_CENA, PLATBA_URL, FORMULAR_URL, GOATCOUNTER_KOD, DODAVATELE, TELEGRAM_URL, ZKUSEBNI_VERZE, PUSH_KLIC,
 } from "./nastaveni.js";
 import { FUNKCE, jePremium, jeZdarmaRezim } from "./premium.js";
+import { InstalaceProuzek, NovaVerzeProuzek, SdiletTlacitko } from "./instalace.jsx";
+import { useInstalace, useNovaVerze, useOdznak } from "./pwa-hooky.js";
+import { pocetNaOdznak } from "./pwa.js";
+import { Upozorneni } from "./upozorneni.jsx";
 
 // ═══════════════════════════════════════════════════════════════
 // Kdy zapnout — plánovač spotřeby podle spotové ceny
@@ -97,22 +102,8 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* nevadí */ } },
 };
 
-// Obecné výchozí: nejrozšířenější jednotarif D02d, bez marže dodavatele,
-// bez panelů. Funguje hned pro každého a nic se nevyplňuje.
-const DEFAULT_CFG = {
-  distributor: "CEZ", rate: "D02d", margin: 0, marginPct: 0,
-  systemFees: SYSTEM_FEES, kwp: 0, feedIn: 0.6, flatPrice: null,
-  baseLoadPerHour: 0.3, ntHours: null,
-  maxKw: null, // limit souběžného příkonu v kW, null = bez limitu
-  dodavatel: "spot", // "spot" = bez přirážky, "vlastni" = zadaná ručně, jinak id z DODAVATELE
-};
-
-/** Přirážka dodavatele, která se opravdu použije ve výpočtu. */
-function efektivniMarze(cfg) {
-  if (cfg.dodavatel === "vlastni") return Number(cfg.margin) || 0;
-  const d = DODAVATELE.find((x) => x.id === cfg.dodavatel);
-  return d ? d.marze : 0;
-}
+const DEFAULT_CFG = VYCHOZI_NASTAVENI;
+const efektivniMarze = (cfg) => efektivniMarzeZ(cfg, DODAVATELE);
 
 function stahnoutSoubor(obsah, nazev, typ) {
   const blob = new Blob([obsah], { type: typ });
@@ -208,21 +199,10 @@ export default function App() {
     setMotiv(novy); store.set(KLIC_MOTIV, novy); zaznam(`motiv-${novy}`);
   };
 
-  // Nabídka "přidat na plochu" (Android a Chrome). iPhone ji neumí,
-  // tam postup vysvětlují Časté otázky.
-  const [instalace, setInstalace] = useState(null);
-  useEffect(() => {
-    const h = (e) => { e.preventDefault(); setInstalace(e); };
-    window.addEventListener("beforeinstallprompt", h);
-    return () => window.removeEventListener("beforeinstallprompt", h);
-  }, []);
-  const nainstaluj = async () => {
-    if (!instalace) return;
-    zaznam("instalace");
-    instalace.prompt();
-    try { await instalace.userChoice; } catch { /* nevadí */ }
-    setInstalace(null);
-  };
+  // Aplikace v telefonu: nabídka instalace (Android i iPhone), nová verze stránky.
+  const instalace = useInstalace(zaznam);
+  const novaVerze = useNovaVerze();
+  const [verzeZavrena, setVerzeZavrena] = useState(false);
 
   // Měření návštěvnosti, jen když je v nastaveni.js vyplněný kód.
   useEffect(() => {
@@ -280,6 +260,10 @@ export default function App() {
     Object.entries(PROFILY).map(([k, p]) => [k, backtest(historie, cfgEff, p.appliances)])), [historie, cfgEff]);
 
   const active = opt ? opt.plan.filter((p) => !p.infeasible) : [];
+
+  // číslo na ikoně nainstalované aplikace: kolik spotřebičů má teď běžet
+  const odznak = isToday && opt ? pocetNaOdznak(opt.plan.map((p) => actionFor(p, now.getHours(), now.getMinutes(), true))) : 0;
+  useOdznak(odznak);
   const shownDate = isToday ? isoDay(0) : isoDay(1);
 
   const update = (patch) => {
@@ -302,6 +286,16 @@ export default function App() {
   const toggleConflict = (a, b) => { setApps(prepniKonflikt(appliances, a, b)); zaznam("zakaz-soubehu"); };
   const nastavDen = (d) => { setDay(d); if (d === "tomorrow") zaznam("zitra"); };
 
+  // Zkratky z ikony aplikace (manifest): ?den=zitra a #uspory, #ceny… – až když jsou data na stránce.
+  const zkratka = useRef(false);
+  useEffect(() => {
+    if (!data || zkratka.current) return;
+    zkratka.current = true;
+    if (new URLSearchParams(location.search).get("den") === "zitra" && data.days?.[isoDay(1)]) setDay("tomorrow");
+    const cil = location.hash.slice(1);
+    if (["dnes", "ceny", "uspory", "pripominky", "nastaveni", "upozorneni"].includes(cil)) setTimeout(() => posunNa(cil), 100);
+  }, [data]);
+
   const aktivni = useScrollspy(["dnes", "ceny", "uspory", "pripominky", "nastaveni"], Boolean(data));
 
   const obal = (obsah) => (
@@ -309,6 +303,8 @@ export default function App() {
       <style>{CSS}</style>
       <TopBar mode={mode} data={data} dnes={dnesD} now={now} aktivni={aktivni} onMotiv={prepniMotiv} />
       {importOdkaz && <ImportBanner stav={importOdkaz} onPrijmi={prijmiImport} onZavri={zavriImport} />}
+      {novaVerze && !verzeZavrena && <NovaVerzeProuzek verze={novaVerze} onZavri={() => setVerzeZavrena(true)} />}
+      {data && !importOdkaz && !(novaVerze && !verzeZavrena) && <InstalaceProuzek instalace={instalace} zaznam={zaznam} />}
       {obsah}
       {data && <BottomNav aktivni={aktivni} />}
     </div>
@@ -356,7 +352,8 @@ export default function App() {
             <PlanList plan={opt.plan} now={now} isToday={isToday}
               okno={cheapestWindow(todayPrices, tomorrowPrices, now.getHours(), 3)}
               onIcs={() => { stahnoutIcs(opt.plan, shownDate); zaznam("kalendar-stazeni"); }}
-              onInstall={instalace ? nainstaluj : null} />
+              onInstall={instalace.maPrompt ? instalace.nainstaluj : null}
+              uspora={bt.perMonth} />
 
             <section className="blok ceny" id="ceny" aria-labelledby="cenyH">
               <h2 className="secH" id="cenyH">{isToday ? "Ceny dnes po hodinách" : "Ceny zítra po hodinách"}</h2>
@@ -381,6 +378,12 @@ export default function App() {
         </section>
 
         <section className="sekce" id="pripominky" aria-label="Připomínky">
+          {PUSH_KLIC && (
+            <PremiumBlok id="upozorneni">
+              <Upozorneni profil={profil} cfg={cfg} appliances={appliances} zaznam={zaznam}
+                onInstalace={instalace.ukazNavod} />
+            </PremiumBlok>
+          )}
           <PremiumBlok id="odber">
             <KalendarOdber profil={profil} />
           </PremiumBlok>
@@ -431,6 +434,7 @@ export default function App() {
           {FORMULAR_URL && (
             <p><a className="footLink" href={FORMULAR_URL} target="_blank" rel="noopener">Napiš nám, co ti chybí nebo co nefunguje</a></p>
           )}
+          <p><SdiletTlacitko uspora={bt.perMonth} zaznam={zaznam} className="btn footShare" /></p>
         </footer>
       </main>
     </>,
@@ -471,6 +475,13 @@ function popisPosunu(p) {
   return `Posunuto kvůli ${vycet(casti)}${pripl}.`;
 }
 
+function popisOkna(p) {
+  const o = p.oknoOmezilo;
+  const kdy = `${o.od}:00 a ${o.do === 24 ? "půlnocí" : `${o.do}:00`}`;
+  return `Jen mezi ${kdy}, jak má nastavené. Bez toho omezení by vyšel o ${fmtCzk(o.priplatek)} levněji`
+    + ` (${hoursLabel(o.hodiny)}). Změníš v Nastavení → Spotřebiče.`;
+}
+
 function popisNelze(p) {
   if (p.duvod === "okno") return "Časové okno je kratší než jeho cyklus.";
   if (p.duvod === "prikon") return `Potřebuje ${fmt(p.kw, 1)} kW a spolu se základní spotřebou domu se nevejde do limitu ${fmt(p.limit, 1)} kW. Zvyš limit, nebo prodluž cyklus, aby stačil menší příkon.`;
@@ -486,7 +497,7 @@ function popisNelze(p) {
 const NAV = [
   ["dnes", "Dnes", "M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"],
   ["ceny", "Ceny", "M5 20V11M10 20V6M15 20v-9M20 20V8"],
-  ["uspory", "Úspory", "M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.4 4.5 3.2-2 3-4.5 3-4.5-1.3-4.5-3"],
+  ["uspory", "Úspory", "M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5zM2 9v1c0 1.1.9 2 2 2h1M16 11h.01"],
   ["pripominky", "Připomínky", "M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 20a2 2 0 0 0 4 0"],
   ["nastaveni", "Nastavení", "M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6"],
 ];
@@ -720,7 +731,7 @@ function Horizon({ prices, plan, isToday, now, vybrana, setVybrana }) {
 }
 
 // ═══ Plán jako jízdní řád ══════════════════════════════════════
-function PlanList({ plan, now, isToday, okno, onIcs, onInstall }) {
+function PlanList({ plan, now, isToday, okno, onIcs, onInstall, uspora }) {
   const nowH = now.getHours(), nowM = now.getMinutes();
   const polozky = plan.filter((p) => !p.infeasible && p.hours?.length)
     .map((p) => ({ p, a: actionFor(p, nowH, nowM, isToday) }))
@@ -753,6 +764,7 @@ function PlanList({ plan, now, isToday, okno, onIcs, onInstall }) {
                   {fmtCzk(p.cost)}{p.pvUsed > 0.05 && `, z toho ${fmt(p.pvUsed, 1)} kWh z panelů`}
                 </span>
                 {p.posunuto && <span className="rowNote">{popisPosunu(p)}</span>}
+                {!p.posunuto && p.oknoOmezilo && <span className="rowNote">{popisOkna(p)}</span>}
               </span>
               <span className="rowPill">
                 {a.kind === "now" && <><i className="pulse" aria-hidden="true" />Teď, do {a.until}:00</>}
@@ -781,13 +793,13 @@ function PlanList({ plan, now, isToday, okno, onIcs, onInstall }) {
       )}
       {polozky.length > 0 && <p className="planNote">Kalendář ti pět minut předem připomene, co zapnout.</p>}
 
-      {isToday && polozky.length > 0 && <Zpetna />}
+      {isToday && polozky.length > 0 && <Zpetna uspora={uspora} />}
     </section>
   );
 }
 
 // ═══ Pomohlo to? ═══════════════════════════════════════════════
-function Zpetna() {
+function Zpetna({ uspora }) {
   const klic = `kdyzapnout:zpetna:${isoDay(0)}`;
   const [stav, setStav] = useState(() => store.get(klic));
   const odpovez = (v) => { store.set(klic, v); setStav(v); zaznam(`pomohlo-${v}`); };
@@ -796,6 +808,7 @@ function Zpetna() {
       <p className="fb fbDone" role="status">
         Díky za odpověď.
         {stav === "ne" && FORMULAR_URL && <> <a href={FORMULAR_URL} target="_blank" rel="noopener">Napiš nám, co chybělo</a>.</>}
+        {stav === "ano" && <> Pomůže i známým? <SdiletTlacitko uspora={uspora} zaznam={zaznam} className="linkBtn" /></>}
       </p>
     );
   }
@@ -1065,8 +1078,14 @@ function Otazky() {
         </p>
       </Q>
       <Q q="Jak dostanu připomínky do telefonu?">
+        {PUSH_KLIC && (
+          <p>
+            Nejpřesnější jsou upozornění v telefonu (část Připomínky): přijdou pět minut před startem
+            spotřebiče a počítají s tvým vlastním nastavením. Na iPhonu fungují v aplikaci přidané na plochu.
+          </p>
+        )}
         <p>
-          Nejpohodlnější je kalendář k odběru: přidáš si ho jednou a plán se v něm každý den
+          {PUSH_KLIC ? "Jinak je tu" : "Nejpohodlnější je"} kalendář k odběru: přidáš si ho jednou a plán se v něm každý den
           objeví sám. Na jeden den stačí tlačítko Přidat do kalendáře.
           {TELEGRAM_URL && <> Denní plán posíláme i do <a href={TELEGRAM_URL} target="_blank" rel="noopener">kanálu na Telegramu</a>.</>}
         </p>
@@ -1077,7 +1096,8 @@ function Otazky() {
       </Q>
       <Q q="Co se děje s mými údaji?">
         <p>
-          Nic se nikam neodesílá. Nastavení zůstává jen v tvém prohlížeči a nemáš tu žádný účet.
+          Nastavení zůstává jen v tvém prohlížeči a nemáš tu žádný účet.
+          {PUSH_KLIC && " Jen když zapneš upozornění v telefonu, uloží se na server adresa pro doručení zpráv a nastavení spotřebičů a tarifu (bez jména a e-mailu); vypnutím se smaže."}
           {GOATCOUNTER_KOD && " Měříme jen anonymní návštěvnost a kliknutí, bez cookies a bez osobních údajů."}
         </p>
       </Q>
@@ -1593,7 +1613,7 @@ function Premium({ bt }) {
         <p className="honestTitle">Co stránka zatím neumí</p>
         <p>
           Sama spotřebiče nezapne. K tomu by byly potřeba chytré zásuvky a napojení na ně,
-          což je v plánu. Do té doby slouží připomínky v kalendáři.
+          což je v plánu. Do té doby slouží {PUSH_KLIC ? "upozornění v telefonu a připomínky v kalendáři" : "připomínky v kalendáři"}.
         </p>
         {bt.dayCount >= 3 && (
           <p>
@@ -2028,6 +2048,20 @@ h3{font-size:18px;margin-bottom:14px}
 .importIn{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding-top:14px;padding-bottom:14px;font-size:14.5px}
 .importIn p{flex:1;min-width:240px}
 .importBtns{display:flex;gap:8px;flex-wrap:wrap}
+.pwaBar{background:var(--panel2);border-bottom:1px solid var(--line);animation:zjev .35s both}
+.pwaIn{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-top:12px;padding-bottom:12px;font-size:14.5px}
+.pwaIn p{flex:1;min-width:240px}
+.pwaBtns{display:flex;gap:8px;flex-wrap:wrap}
+.pwaBtns .btn{padding:8px 16px}
+.pwaNavod{flex-basis:100%;margin:2px 0 0;padding-left:22px;display:grid;gap:6px;color:var(--ink)}
+.ikSdilet{vertical-align:-3px;color:var(--save)}
+.footShare{margin-top:6px}
+.push{display:grid;gap:12px;margin-top:16px;max-width:64ch}
+.pushStav{display:flex;align-items:center;gap:8px;font-weight:600}
+.pushStav .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.pushStav.zap .dot{background:var(--save)}
+.pushBtns{display:flex;flex-wrap:wrap;gap:10px}
+.pushChyba{color:var(--warnInk);background:var(--warnBg);border-radius:12px;padding:10px 14px;font-size:14px}
 
 .foot{margin-top:56px;padding-top:22px;border-top:1px solid var(--line);color:var(--dim);font-size:13px;display:grid;gap:8px;max-width:72ch}
 .footLink{color:var(--save);font-weight:700}

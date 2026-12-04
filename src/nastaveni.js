@@ -70,6 +70,15 @@ export const GOATCOUNTER_KOD = "kdy-zapnout";
 export const TELEGRAM_URL = "";
 
 /**
+ * Upozornění do telefonu (Web Push): veřejný klíč VAPID.
+ * Vytvoří se jednou příkazem `node scripts/vapid.mjs` – ten vypíše
+ * i soukromý klíč, který patří jen do tajemství Workeru VAPID_SOUKROMY
+ * na Cloudflaru, NIKDY sem. Postup: docs/POSTUP.md (v1.3.0).
+ * Prázdné = tlačítko „Zapnout upozornění“ se na stránce neukáže.
+ */
+export const PUSH_KLIC = "";
+
+/**
  * Dodavatelé se spotovým tarifem a jejich přirážka ke spotu.
  *
  * Spotová cena je pro všechny stejná (z OTE). Dodavatelé se liší jen

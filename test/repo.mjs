@@ -127,11 +127,18 @@ t('gitleaks smí číst PR', () => {
 });
 
 console.log('\nprojekt kdy-zapnout:');
-t('wrangler.jsonc: Worker obsluhuje jen data/latest.json, web je statický', () => {
+t('wrangler.jsonc: Worker obsluhuje jen data/latest.json a /api/*, web je statický', () => {
   const w = cti('wrangler.jsonc');
   assert.match(w, /"main":\s*"src\/worker\.js"/);
   assert.match(w, /"directory":\s*"\.\/dist"/);
-  assert.match(w, /"run_worker_first":\s*\[\s*"\/data\/latest\.json"\s*\]/);
+  assert.match(w, /"run_worker_first":\s*\[\s*"\/data\/latest\.json",\s*"\/api\/\*"\s*\]/);
+  // zástupné ID KV by rozbilo nasazení: buď zakomentované, nebo skutečné ID z Cloudflaru
+  const aktivni = w.split('\n').filter((r) => !r.trim().startsWith('//')).join('\n');
+  assert.ok(!aktivni.includes('SEM_ID_Z_CLOUDFLARU'), 'kv_namespaces: doplň skutečné ID z Cloudflaru (docs/NASTAVENI.md C.7)');
+});
+t('soukromý klíč VAPID není v repozitáři', () => {
+  assert.match(cti('src/nastaveni.js'), /export const PUSH_KLIC = "[A-Za-z0-9_-]*";/);
+  assert.ok(!/VAPID_SOUKROMY\s*[=:]\s*["']?[A-Za-z0-9_-]{30,}/.test(cti('wrangler.jsonc')), 'tajemství patří do Cloudflare, ne do wrangler.jsonc');
 });
 t('závislosti jen z npm registru se zámkem', () => {
   const lock = JSON.parse(cti('package-lock.json'));

@@ -6,7 +6,7 @@
 // serveru) a zbytek aplikace zůstane, jak je.
 // ───────────────────────────────────────────────────────────────
 
-import { PREMIUM_REZIM } from "./nastaveni.js";
+import { PREMIUM_REZIM, PUSH_KLIC } from "./nastaveni.js";
 
 export const FUNKCE = [
   // zdarma
@@ -17,6 +17,8 @@ export const FUNKCE = [
   { id: "tarif", nazev: "Vlastní tarif a spotřebiče", popis: "Distributor, sazba, dodavatel, panely", premium: false },
   // premium
   { id: "odber", nazev: "Připomínky samy v telefonu", popis: "Kalendář, který se každý den sám aktualizuje", premium: true },
+  // jen když jsou upozornění zapnutá (PUSH_KLIC v nastaveni.js), ať stránka neslibuje, co neumí
+  ...(PUSH_KLIC ? [{ id: "upozorneni", nazev: "Upozornění v telefonu", popis: "Pět minut před startem spotřebiče podle tvého vlastního nastavení", premium: true }] : []),
   { id: "vyjimka", nazev: "Upozornění na výjimečný den", popis: "Když je rozdíl cen nezvykle velký, přijde celodenní upozornění", premium: true },
   { id: "historie", nazev: "Historie a měsíční přehled", popis: "Úspory po měsících a vývoj cen", premium: true },
   { id: "export", nazev: "Export dat", popis: "Ceny po hodinách a denní přehled jako tabulka", premium: true },

@@ -18,6 +18,13 @@ import { FUNKCE, jePremium } from '../src/premium.js';
 import { zpravaNaDen, posliZpravu, nejlevnejsiOkno } from '../scripts/telegram.mjs';
 import { adresaWebu } from '../scripts/adresa.mjs';
 import { readFileSync, existsSync } from 'node:fs';
+import { planDne, blokyHodin, efektivniMarze, VYCHOZI_NASTAVENI } from '../src/logika.js';
+import { jeIos, nabidkaInstalace, skrytDo, textSdileni, pocetNaOdznak, klicNaBajty } from '../src/pwa.js';
+import { upozorneniProHodinu } from '../src/push.js';
+import { b64url, overOdber, novyVapid, vapidHlavicka, zasifruj, posliPush } from '../src/webpush.js';
+import { apiPush, rozesli, klicOdberu } from '../src/worker.js';
+import { createECDH, createDecipheriv, hkdfSync, createPublicKey, verify as overPodpis } from 'node:crypto';
+
 
 let ok = 0, chyby = 0;
 const cekajici = [];
@@ -449,6 +456,195 @@ t('podvržené hodnoty se omezí na rozumné meze', () => {
 t('nejvýš 20 spotřebičů, i když jich odkaz nese víc', () => {
   const mnoho = { ...vzor, appliances: Array.from({ length: 40 }, (_, i) => ({ ...vzor.appliances[0], id: `s${i}`, conflicts: [] })) };
   assert.strictEqual(dekodujNastaveni(zakodujNastaveni(mnoho)).appliances.length, 20);
+});
+
+
+console.log('\nplán: časové okno spotřebiče:');
+const ceny24 = (fn) => toFinalPrices(Array.from({ length: 24 }, (_, h) => fn(h)), cfg);
+t('pračka 6–22: plán řekne, že v noci by vyšla levněji a kolik', () => {
+  const c = ceny24((h) => (h < 5 ? 50 : h >= 20 ? 120 : 200));
+  const { plan } = optimize({ prices: c, pv: nula, baseLoad: nula, feedIn: 0, appliances: [{ ...SABLONY.pracka, id: 'p', enabled: true }] });
+  assert.deepStrictEqual(plan[0].hours, [20, 21]);
+  assert.ok(plan[0].oknoOmezilo, 'chybí vysvětlení');
+  assert.strictEqual(plan[0].oknoOmezilo.od, 6); assert.strictEqual(plan[0].oknoOmezilo.do, 22);
+  assert.ok(plan[0].oknoOmezilo.priplatek > 0.5);
+  assert.deepStrictEqual(plan[0].oknoOmezilo.hodiny, [0, 1]);
+});
+t('okno nic nestojí → žádné vysvětlení', () => {
+  const c = ceny24((h) => (h === 12 || h === 13 ? 10 : 200));
+  const { plan } = optimize({ prices: c, pv: nula, baseLoad: nula, feedIn: 0, appliances: [{ ...SABLONY.pracka, id: 'p', enabled: true }] });
+  assert.strictEqual(plan[0].oknoOmezilo, null);
+});
+t('spotřebič bez okna (0–24) vysvětlení nemá', () => {
+  const { plan } = optimize({ prices: ceny24((h) => h * 10), pv: nula, baseLoad: nula, feedIn: 0, appliances: [{ ...SABLONY.mycka, id: 'm', enabled: true }] });
+  assert.strictEqual(plan[0].oknoOmezilo, null);
+});
+t('planDne počítá stejně jako stránka (výchozí D02d, přirážka dodavatele)', () => {
+  const den = { eur: Array.from({ length: 24 }, (_, h) => 100 + h), eurCzk: 25, pv: nula };
+  const a = [{ ...SABLONY.bojler, id: 'b', conflicts: [], enabled: true }];
+  const p = planDne(den, {}, a);
+  const ruc = optimize({ prices: toFinalPrices(den.eur, { ...VYCHOZI_NASTAVENI, eurCzk: 25 }), pv: nula,
+    baseLoad: new Array(24).fill(VYCHOZI_NASTAVENI.baseLoadPerHour), feedIn: VYCHOZI_NASTAVENI.feedIn, appliances: a });
+  assert.deepStrictEqual(p.plan[0].hours, ruc.plan[0].hours);
+  assert.strictEqual(efektivniMarze({ dodavatel: 'x' }, [{ id: 'x', marze: 0.4 }]), 0.4);
+  assert.strictEqual(efektivniMarze({ dodavatel: 'vlastni', margin: '0.3' }), 0.3);
+});
+t('bloky hodin: [3,4,23] → 3–5 a 23–24', () => assert.deepStrictEqual(blokyHodin([23, 3, 4]), [[3, 5], [23, 24]]));
+
+console.log('\naplikace v telefonu:');
+t('iPhone, iPad (hlásí se jako Mac s dotykem) a ne Mac', () => {
+  assert.ok(jeIos('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'));
+  assert.ok(jeIos('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5));
+  assert.ok(!jeIos('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0));
+  assert.ok(!jeIos('Mozilla/5.0 (Linux; Android 15)', 5));
+});
+t('nabídka instalace: nainstalováno/zavřeno nic, Chrome okno, iPhone návod', () => {
+  const ted = 1e12;
+  assert.strictEqual(nabidkaInstalace({ standalone: true, maPrompt: true, ted }), null);
+  assert.strictEqual(nabidkaInstalace({ maPrompt: true, skrytoDo: String(skrytDo(ted)), ted }), null);
+  assert.strictEqual(nabidkaInstalace({ maPrompt: true, skrytoDo: String(ted - 1), ted }), 'prompt');
+  assert.strictEqual(nabidkaInstalace({ ios: true, ted }), 'ios');
+  assert.strictEqual(nabidkaInstalace({ ted }), null);
+  assert.strictEqual(skrytDo(0, 30), 30 * 86400000);
+});
+t('sdílení: úspora jen když je spočítaná', () => {
+  assert.ok(!textSdileni(undefined).includes('Kč měsíčně'));
+  assert.ok(!textSdileni(3).includes('Kč měsíčně'));
+  assert.ok(textSdileni(468.4).includes('468 Kč měsíčně'));
+});
+t('odznak = kolik spotřebičů běží teď', () =>
+  assert.strictEqual(pocetNaOdznak([{ kind: 'now' }, { kind: 'later' }, { kind: 'now' }, { kind: 'done' }]), 2));
+t('manifest: id, zkratky a screenshoty, které opravdu existují', () => {
+  const m = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.ok(m.id && m.display === 'standalone');
+  assert.ok(m.shortcuts.length >= 2 && m.shortcuts.every((s) => s.url.startsWith('./')));
+  for (const s of [...m.icons, ...m.screenshots]) assert.ok(existsSync(new URL(`../public/${s.src}`, import.meta.url)), `chybí ${s.src}`);
+  assert.ok(m.screenshots.some((s) => s.form_factor === 'narrow') && m.screenshots.some((s) => s.form_factor === 'wide'));
+});
+t('service worker: nová mezipaměť, upozornění a klepnutí', () => {
+  const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  for (const k of ["'push'", "'notificationclick'", 'showNotification', "startsWith('/api/')"]) assert.ok(sw.includes(k), `sw.js: ${k}`);
+});
+
+console.log('\nupozornění: co a kdy poslat:');
+const denPush = { eurCzk: 25, pv: nula, eur: Array.from({ length: 24 }, (_, h) => (h >= 2 && h < 5 ? 20 : h === 20 || h === 21 ? 60 : 200)) };
+const nastPush = { cfg: {}, appliances: [{ ...SABLONY.bojler, id: 'b', conflicts: [], enabled: true }, { ...SABLONY.pracka, id: 'p', conflicts: [], enabled: true }] };
+t('pět minut před startem pračky (20:00)', () => {
+  const z = upozorneniProHodinu({ hodina: 20, dnes: denPush, nastaveni: nastPush });
+  assert.strictEqual(z.length, 1);
+  assert.ok(z[0].title.includes('Pračka') && z[0].body.includes('20:00–22:00'), JSON.stringify(z));
+});
+t('v hodině, kdy nic nezačíná, nic', () => assert.deepStrictEqual(upozorneniProHodinu({ hodina: 15, dnes: denPush, nastaveni: nastPush }), []));
+t('noční klid: ve 2:00 nic, ve 21:55 souhrn noci (i ze zítřka)', () => {
+  assert.deepStrictEqual(upozorneniProHodinu({ hodina: 2, dnes: denPush, nastaveni: nastPush }), []);
+  const z = upozorneniProHodinu({ hodina: 22, dnes: denPush, zitra: denPush, nastaveni: nastPush });
+  assert.strictEqual(z.length, 1);
+  assert.strictEqual(z[0].tag, 'noc');
+  assert.ok(z[0].body.includes('Bojler 2:00–5:00'), z[0].body);
+});
+t('bez nočního klidu přijde zpráva i ve 2:00', () => {
+  const z = upozorneniProHodinu({ hodina: 2, dnes: denPush, nastaveni: nastPush, nerusit: false });
+  assert.ok(z[0]?.title.includes('Bojler'));
+});
+t('vypnutý spotřebič se nehlásí', () => {
+  const n = { ...nastPush, appliances: nastPush.appliances.map((a) => ({ ...a, enabled: a.id !== 'p' })) };
+  assert.deepStrictEqual(upozorneniProHodinu({ hodina: 20, dnes: denPush, nastaveni: n }), []);
+});
+
+console.log('\nupozornění: šifrování a podpis (Web Push):');
+const uaKlic = createECDH('prime256v1'); uaKlic.generateKeys();
+const uaAuth = Buffer.from('0123456789abcdef');
+const subTest = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: b64url.zakoduj(uaKlic.getPublicKey()), auth: b64url.zakoduj(uaAuth) } };
+/** Dešifrování aes128gcm nezávisle přes node:crypto – tak, jak to dělá prohlížeč. */
+function desifruj(telo) {
+  const b = Buffer.from(telo);
+  const sul = b.subarray(0, 16), idlen = b[20], asPub = b.subarray(21, 21 + idlen), sifra = b.subarray(21 + idlen);
+  const sdilene = uaKlic.computeSecret(asPub);
+  const ikm = Buffer.from(hkdfSync('sha256', sdilene, uaAuth, Buffer.concat([Buffer.from('WebPush: info\0'), uaKlic.getPublicKey(), asPub]), 32));
+  const cek = Buffer.from(hkdfSync('sha256', ikm, sul, Buffer.from('Content-Encoding: aes128gcm\0'), 16));
+  const nonce = Buffer.from(hkdfSync('sha256', ikm, sul, Buffer.from('Content-Encoding: nonce\0'), 12));
+  const d = createDecipheriv('aes-128-gcm', cek, nonce);
+  d.setAuthTag(sifra.subarray(-16));
+  const otevreno = Buffer.concat([d.update(sifra.subarray(0, -16)), d.final()]);
+  assert.strictEqual(otevreno[otevreno.length - 1], 2, 'chybí oddělovač posledního záznamu');
+  return otevreno.subarray(0, -1).toString('utf8');
+}
+t('zpráva jde rozšifrovat jen klíčem prohlížeče (RFC 8291)', async () => {
+  const telo = await zasifruj(subTest, 'Za 5 minut zapni: Pračka 🧺');
+  assert.strictEqual(desifruj(telo), 'Za 5 minut zapni: Pračka 🧺');
+});
+t('VAPID: platný podpis ES256, publikum = push služba', async () => {
+  const v = await novyVapid();
+  const h = await vapidHlavicka(subTest.endpoint, { ...v, kontakt: 'https://kdyzapnout.example/' }, 1e12);
+  const [hlav, telo, podpis] = h.match(/t=([^,]+)/)[1].split('.');
+  const pub = b64url.dekoduj(v.verejny);
+  const klic = createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: b64url.zakoduj(pub.slice(1, 33)), y: b64url.zakoduj(pub.slice(33)) }, format: 'jwk' });
+  assert.ok(overPodpis('sha256', Buffer.from(`${hlav}.${telo}`), { key: klic, dsaEncoding: 'ieee-p1363' }, Buffer.from(b64url.dekoduj(podpis))));
+  const c = JSON.parse(Buffer.from(b64url.dekoduj(telo)).toString());
+  assert.strictEqual(c.aud, 'https://fcm.googleapis.com'); assert.strictEqual(c.exp, 1e9 + 12 * 3600);
+  assert.ok(h.endsWith(`k=${v.verejny}`));
+  assert.strictEqual(klicNaBajty(v.verejny).length, 65);
+});
+t('odběr jen od známých push služeb a s platnými klíči', () => {
+  assert.strictEqual(overOdber(subTest).endpoint, subTest.endpoint);
+  assert.ok(overOdber({ ...subTest, endpoint: 'https://web.push.apple.com/QG' }));
+  for (const endpoint of ['https://evil.example/x', 'http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.cz/x', 'nic'])
+    assert.throws(() => overOdber({ ...subTest, endpoint }), endpoint);
+  assert.throws(() => overOdber({ ...subTest, keys: { ...subTest.keys, auth: 'AAAA' } }));
+});
+t('neplatný odběr (410) se má smazat', async () => {
+  const v = await novyVapid();
+  const r = await posliPush(subTest, { title: 'x' }, { ...v, kontakt: 'https://x/' }, { fetchFn: async () => new Response(null, { status: 410 }) });
+  assert.deepStrictEqual([r.ok, r.zrusit], [false, true]);
+});
+
+console.log('\nupozornění: Worker (KV v paměti):');
+function kvPamet() {
+  const m = new Map();
+  return { m,
+    async get(k, typ) { const v = m.get(k); return v == null ? null : typ === 'json' ? JSON.parse(v) : v; },
+    async put(k, v) { m.set(k, v); }, async delete(k) { m.delete(k); },
+    async list({ prefix }) { return { keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }; } };
+}
+const envTest = async () => ({ ODBERY: kvPamet(), VAPID_SOUKROMY: (await novyVapid()).soukromy, PUSH_KLIC: (await novyVapid()).verejny });
+const pozadavek = (cesta, telo, origin = 'https://kdyzapnout.example') => new Request(`https://kdyzapnout.example/api/push/${cesta}`,
+  { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(telo) });
+const nastText = zakodujNastaveni({ profil: 'vlastni', cfg: VYCHOZI_NASTAVENI, appliances: nastPush.appliances });
+t('bez KV a klíčů je API vypnuté (503) a web jede dál', async () => {
+  const r = await apiPush(pozadavek('odber', {}), {});
+  assert.strictEqual(r.status, 503);
+  assert.strictEqual(await apiPush(new Request('https://kdyzapnout.example/data/latest.json'), {}), null);
+});
+t('odběr: uloží se, cizí web a nesmysly se odmítnou, odhlášení smaže', async () => {
+  const env = await envTest();
+  assert.strictEqual((await apiPush(pozadavek('odber', { sub: subTest, nastaveni: nastText }), env)).status, 204);
+  const ulozeno = JSON.parse(env.ODBERY.m.get(await klicOdberu(subTest.endpoint)));
+  assert.strictEqual(ulozeno.nerusit, true); assert.strictEqual(ulozeno.sub.endpoint, subTest.endpoint);
+  assert.strictEqual((await apiPush(pozadavek('odber', { sub: subTest, nastaveni: nastText }, 'https://evil.example'), env)).status, 403);
+  assert.strictEqual((await apiPush(pozadavek('odber', { sub: { ...subTest, endpoint: 'https://evil.example/' }, nastaveni: nastText }), env)).status, 400);
+  assert.strictEqual((await apiPush(pozadavek('odber', { sub: subTest, nastaveni: '%%%' }), env)).status, 400);
+  assert.strictEqual((await apiPush(pozadavek('odber', { sub: subTest, nastaveni: 'x'.repeat(9000) }), env)).status, 413);
+  assert.strictEqual((await apiPush(pozadavek('odhlasit', { endpoint: subTest.endpoint }), env)).status, 204);
+  assert.strictEqual(env.ODBERY.m.size, 0);
+});
+t('hodinový běh: v 19:55 pošle pračku, mrtvý odběr smaže', async () => {
+  const env = await envTest();
+  await apiPush(pozadavek('odber', { sub: subTest, nastaveni: nastText }), env);
+  const mrtvy = { ...subTest, endpoint: 'https://fcm.googleapis.com/fcm/send/mrtvy' };
+  await apiPush(pozadavek('odber', { sub: mrtvy, nastaveni: nastText }), env);
+  const ted = new Date('2026-12-04T18:55:00Z');                    // 19:55 v Praze
+  const poslane = [];
+  const v = await rozesli(env, { ted, latest: { days: { '2026-12-04': denPush } }, ziskej: async () => null,
+    posli: async (sub, zprava) => { poslane.push([sub.endpoint, zprava]); return { ok: !sub.endpoint.endsWith('mrtvy'), zrusit: sub.endpoint.endsWith('mrtvy') }; } });
+  assert.deepStrictEqual(v, { odberu: 2, odeslano: 1, smazano: 1, chyb: 0 });
+  assert.ok(poslane[0][1].title.includes('Pračka'));
+  assert.strictEqual(env.ODBERY.m.size, 1);
+});
+t('hodinový běh bez dnešních cen nic nepošle', async () => {
+  const env = await envTest();
+  await apiPush(pozadavek('odber', { sub: subTest, nastaveni: nastText }), env);
+  const v = await rozesli(env, { ted: new Date('2026-12-04T18:55:00Z'), latest: { days: {} }, ziskej: async () => null, posli: async () => assert.fail('nemá posílat') });
+  assert.strictEqual(v.odeslano, 0);
 });
 
 console.log('\nčeština:');

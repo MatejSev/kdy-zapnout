@@ -6,6 +6,33 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.3.0] - 2026-12-04
+
+### Přidáno
+- **Nabídka instalace aplikace** pro Android i iPhone: proužek pod horní lištou (při druhé návštěvě nebo po 20 s).
+  Chrome/Edge/Samsung otevřou systémové okno, iPhone dostane návod ve třech krocích (Sdílet → Přidat na plochu).
+  Po zavření se 30 dní neukáže, v nainstalované aplikaci nikdy. Měří se `instalace-*` v GoatCounteru.
+- **Upozornění do telefonu (Web Push)**, volitelné: pět minut před startem spotřebiče podle vlastního nastavení
+  (tarif, dodavatel, spotřebiče), noční klid 22–7 se souhrnem ve 21:55. Odesílá Worker každou hodinu v :55
+  (`src/push.js`, `src/webpush.js` – VAPID a šifrování aes128gcm bez knihoven), odběry v KV `ODBERY`. Zapnutí:
+  `docs/NASTAVENI.md` C.7, rozhodnutí ADR-0103. Bez klíčů se na stránce nic nemění.
+- **Doporučit známým:** systémové sdílení v mobilu (jinak zkopírování odkazu), v patičce a po odpovědi „Ano“.
+- **Nová verze stránky:** web porovná `version.json` se svou verzí a nabídne obnovení.
+- **Číslo na ikoně** nainstalované aplikace, když má právě běžet spotřebič (Badging API).
+- **Manifest:** `id`, zkratky z ikony (Zítřek, Ceny, Úspory – `?den=zitra`, `#ceny`, `#uspory`), screenshoty pro
+  bohatší instalační okno na Androidu, kategorie.
+- **Plán vysvětlí časové okno:** když spotřebič (pračka, sušička 6–22) vyjde kvůli vlastnímu oknu dráž, napíše
+  o kolik a kdy by byl nejlevnější (`oknoOmezilo` v `optimize`).
+### Změněno
+- Service worker (`kdy-zapnout-v2`) si při instalaci uloží stránku, skripty, styly a ikony – bez signálu funguje
+  i napoprvé; `/api/` neukládá.
+- Ikona Úspory ve spodní liště: prasátko místo `$`.
+- `index.html`: `mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`, `application-name`.
+- Výchozí nastavení a přirážka dodavatele přesunuty do `src/logika.js` (`VYCHOZI_NASTAVENI`, `efektivniMarze`,
+  `planDne`), aby Worker počítal stejně jako stránka.
+- Časté otázky a „Co se děje s mými údaji“ popisují upozornění (nastavení na serveru jen po zapnutí).
+- 24 nových testů (118 celkem), e2e kontroluje nabídku instalace, screenshoty, `version.json` a API.
+
 ## [1.2.2] - 2026-12-03
 
 ### Opraveno

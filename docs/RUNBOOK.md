@@ -19,6 +19,17 @@ a pošle ntfy.
 | po 15. hodině chybí zítřejší ceny | OTE zveřejňuje pozdě, Worker je ještě nedostal | obvykle se srovná samo do hodiny; když trvá do večera, zkontroluj OTE web |
 | chybí bezpečnostní hlavičky | nasazení bez `dist/_headers` | `npm run build` musí vytvořit `dist/_headers` (scripts/hlavicky.mjs); znovu nasadit |
 
+## Upozornění do telefonu (když jsou zapnutá, NASTAVENI.md C.7)
+
+| Co se děje | Příčina | Postup |
+|---|---|---|
+| „Zapnout upozornění“ hlásí *Upozornění zatím nejsou zapnutá* | chybí KV `ODBERY` nebo tajemství `VAPID_SOUKROMY` | NASTAVENI.md C.7, kroky 3–4 |
+| hlásí *push služba odmítla zprávu (401/403)* | veřejný klíč v `nastaveni.js` nepatří k tajemství | klíče musí být z jednoho běhu `scripts/vapid.mjs`; po opravě si lidé upozornění zapnou znovu |
+| nic nechodí, v Logs žádný řádek `upozornění` | cron neběží | Cloudflare → `kdyzapnout` → **Settings → Triggers**: má tam být `55 * * * *` (z `wrangler.jsonc`) |
+| v Logs `chyb` > 0 a `odeslano` 40 | narazil limit 40 zpráv za hodinu | ADR-0103 → Důsledky (Queues / placený plán) |
+| KV hlásí překročený limit zápisů | víc než 1 000 zapnutí / změn za den | do půlnoci UTC se samo obnoví; trvale ADR-0103 |
+| na iPhonu tlačítko chybí, je tam návod | iPhone dovoluje upozornění jen aplikaci z plochy (iOS 16.4+) | správně; přidat na plochu a otevřít z ikony |
+
 ## D. Když přijde e-mail
 
 GitHub posílá e-mail, když automatizace selže. V záložce **Actions** klikni na běh s červeným křížkem a pak na krok, který selhal:

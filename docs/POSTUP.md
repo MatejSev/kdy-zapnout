@@ -5,6 +5,26 @@ commit do `main` → Cloudflare přestaví a nasadí web; data sbírá `web.yml`
 
 ---
 
+# v1.3.0: Instalace do telefonu, upozornění, sdílení
+
+1. **Nahrání na GitHub** (Git Bash, stejně jako minule):
+   ```bash
+   cd kdy-zapnout && git pull
+   git rm -r -q . && unzip -q -o ~/Downloads/kdy-zapnout-v1.3.0.zip -d /tmp/n && cp -a /tmp/n/kdy-zapnout/. .
+   git checkout HEAD -- public/data      # nech si nejnovější ceny z GitHubu
+   git add -A && git commit -m "release: v1.3.0" && git push
+   git tag -a v1.3.0 -m v1.3.0 && git push --follow-tags
+   ```
+2. **Ověř:** Cloudflare → kdyzapnout → Deployments **Success**; `…/version.json` ukazuje `1.3.0`. V Cloudflare →
+   kdyzapnout → **Settings → Triggers** přibyl cron `55 * * * *` (bez kroku 4 hned skončí, nic nestojí).
+3. **Telefon:** otevři web podruhé (nebo počkej 20 s) → nahoře proužek „Kdy zapnout jako aplikace“ (Android)
+   nebo „Přidej si Kdy zapnout na plochu“ s návodem (iPhone). Kdo už stránku otevřený má, uvidí po čase
+   proužek „Je tu nová verze“ – to platí až od příští verze (stará verze ho ještě neumí).
+4. **Volitelně upozornění:** [NASTAVENI.md](NASTAVENI.md) C.7 (klíče `node scripts/vapid.mjs`, KV, tajemství,
+   asi 15 minut). Do té doby se tlačítko „Zapnout upozornění“ na stránce neukáže.
+
+---
+
 # v1.2.2: Vydání se zase spouští
 
 Push a tag (jako dřív); Cloudflare nasadí sám. Když Projekt manager hlásí „zaostává“, otevři Cloudflare → kdyzapnout →

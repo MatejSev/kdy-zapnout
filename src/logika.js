@@ -5,7 +5,7 @@
 // nasazením. Když test selže, nová verze se na web nedostane.
 // ───────────────────────────────────────────────────────────────
 
-import { DISTRIBUTORS, VAT, DEFAULT_NT_HOURS } from "./tarify.js";
+import { DISTRIBUTORS, VAT, DEFAULT_NT_HOURS, SYSTEM_FEES } from "./tarify.js";
 
 export function toFinalPrices(eurArr, cfg) {
   const rate = DISTRIBUTORS[cfg.distributor].rates[cfg.rate];
@@ -130,6 +130,16 @@ export function optimize({ prices, pv, baseLoad, feedIn, appliances, maxKw = nul
 
     const posunuto = chosen.cost > (idealni?.cost ?? chosen.cost) + 0.005 ? duvody() : null;
 
+    // Vlastní časové okno (třeba pračka jen 6–22, aby v noci nerušila) taky stojí peníze.
+    // Když by bez něj spotřebič vyšel znatelně levněji, plán to řekne – jinak to vypadá,
+    // že ho stránka naplánovala mimo nejlevnější hodiny bez důvodu.
+    let oknoOmezilo = null;
+    if (from > 0 || to < H) {
+      const bezOkna = vyberBezOkna(app, H, cenaHodiny, remaining);
+      const rozdil = (idealni?.cost ?? chosen.cost) - (bezOkna?.cost ?? Infinity);
+      if (rozdil >= 0.5) oknoOmezilo = { od: from, do: to, priplatek: rozdil, hodiny: bezOkna.hours };
+    }
+
     let pvUsed = 0;
     const pvPoHodinach = {};
     for (const h of chosen.hours) {
@@ -142,7 +152,7 @@ export function optimize({ prices, pv, baseLoad, feedIn, appliances, maxKw = nul
     }
     plan.push({ ...app, kw, naHodinu, hours: chosen.hours, cost: chosen.cost, pvUsed, pvPoHodinach,
       savingVsAvg: Math.max(0, avg * app.kwh - chosen.cost),
-      posunuto, priplatek: posunuto ? chosen.cost - idealni.cost : 0 });
+      posunuto, priplatek: posunuto ? chosen.cost - idealni.cost : 0, oknoOmezilo });
   }
 
   return { plan, avg, minH: price.indexOf(Math.min(...price)), maxH: price.indexOf(Math.max(...price)),
@@ -150,6 +160,67 @@ export function optimize({ prices, pv, baseLoad, feedIn, appliances, maxKw = nul
     zatizeni, spicka: Math.max(...zatizeni), limit: Number.isFinite(limit) ? limit : null };
 }
 
+
+/** Nejlevnější hodiny pro spotřebič přes celý den, bez jeho časového okna a bez ostatních omezení. */
+function vyberBezOkna(app, H, cenaHodiny, remaining) {
+  if (app.hours > H) return null;
+  if (app.contiguous) {
+    let best = null;
+    for (let s = 0; s + app.hours <= H; s++) {
+      const hodiny = Array.from({ length: app.hours }, (_, i) => s + i);
+      const cost = hodiny.reduce((c, h) => c + cenaHodiny(h, remaining), 0);
+      if (!best || cost < best.cost - 1e-12) best = { cost, hours: hodiny };
+    }
+    return best;
+  }
+  const kand = Array.from({ length: H }, (_, h) => ({ h, c: cenaHodiny(h, remaining) }))
+    .sort((a, b) => a.c - b.c || a.h - b.h).slice(0, app.hours);
+  return { cost: kand.reduce((s, x) => s + x.c, 0), hours: kand.map((x) => x.h).sort((a, b) => a - b) };
+}
+
+// ═══ Výchozí nastavení (stránka i upozornění ve Workeru) ═══════
+// Obecné výchozí: nejrozšířenější jednotarif D02d, bez marže dodavatele,
+// bez panelů. Funguje hned pro každého a nic se nevyplňuje.
+export const VYCHOZI_NASTAVENI = {
+  distributor: "CEZ", rate: "D02d", margin: 0, marginPct: 0,
+  systemFees: SYSTEM_FEES, kwp: 0, feedIn: 0.6, flatPrice: null,
+  baseLoadPerHour: 0.3, ntHours: null,
+  maxKw: null, // limit souběžného příkonu v kW, null = bez limitu
+  dodavatel: "spot", // "spot" = bez přirážky, "vlastni" = zadaná ručně, jinak id z DODAVATELE
+};
+
+/** Přirážka dodavatele, která se opravdu použije ve výpočtu. */
+export function efektivniMarze(cfg, dodavatele = []) {
+  if (cfg.dodavatel === "vlastni") return Number(cfg.margin) || 0;
+  const d = dodavatele.find((x) => x.id === cfg.dodavatel);
+  return d ? d.marze : 0;
+}
+
+/**
+ * Plán pro jeden den z dat latest.json – stejný výpočet jako na stránce.
+ * Používá ho Worker pro upozornění, aby čísla v notifikaci seděla s webem.
+ */
+export function planDne(den, cfg, appliances, dodavatele = []) {
+  const c = { ...VYCHOZI_NASTAVENI, ...cfg };
+  const prices = toFinalPrices(den.eur, { ...c, margin: efektivniMarze(c, dodavatele), eurCzk: den.eurCzk });
+  const pv = (den.pv ?? []).map((v) => Math.round((v ?? 0) * (c.kwp || 0) * 100) / 100);
+  const baseLoad = new Array(prices.length).fill(c.baseLoadPerHour);
+  return optimize({ prices, pv, baseLoad, feedIn: c.feedIn, appliances, maxKw: c.maxKw });
+}
+
+/** Souvislé bloky hodin: [3,4,23] → [[3,5],[23,24]] (konec je výlučný). */
+export function blokyHodin(hodiny) {
+  if (!hodiny?.length) return [];
+  const s = [...hodiny].sort((a, b) => a - b);
+  const out = [];
+  let a = s[0], p = s[0];
+  for (let i = 1; i <= s.length; i++) {
+    if (s[i] === p + 1) { p = s[i]; continue; }
+    out.push([a, p + 1]);
+    a = s[i]; p = s[i];
+  }
+  return out;
+}
 
 // ═══ Co má uživatel udělat teď ═════════════════════════════════
 /** Pro jeden spotřebič zjistí, jestli ho zapnout teď, později, nebo už ne. */
