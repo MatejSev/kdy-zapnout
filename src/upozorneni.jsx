@@ -6,7 +6,8 @@
 // zprávu. Na iPhonu to Apple dovoluje jen v aplikaci přidané na plochu
 // (iOS 16.4 a novější), proto tam stránka nejdřív radí instalaci.
 // Při změně nastavení se odběr sám aktualizuje, při otevření stránky
-// se jednou denně obnoví, aby nevypršel (90 dní).
+// se jednou denně obnoví, aby nevypršel (90 dní). Volitelně chodí
+// v 17:55 přehled zítřka (výchozí vypnutý).
 // ───────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from "react";
 import { PUSH_KLIC } from "./nastaveni.js";
@@ -15,6 +16,7 @@ import { klicNaBajty } from "./pwa.js";
 import { jeIphone, jeNainstalovana } from "./pwa-hooky.js";
 
 const KLIC_NERUSIT = "kdyzapnout:push-nerusit";
+const KLIC_ZITRA = "kdyzapnout:push-zitra";
 const KLIC_SYNC = "kdyzapnout:push-sync";
 
 const store = {
@@ -40,6 +42,7 @@ export function Upozorneni({ profil, cfg, appliances, zaznam, onInstalace }) {
   const [chyba, setChyba] = useState(null);
   const [pracuji, setPracuji] = useState(false);
   const [nerusit, setNerusit] = useState(() => store.get(KLIC_NERUSIT) !== "ne");
+  const [zitra, setZitra] = useState(() => store.get(KLIC_ZITRA) === "ano");
   const odber = useRef(null);
   const nastaveni = zakodujNastaveni({ profil, cfg, appliances });
 
@@ -56,15 +59,15 @@ export function Upozorneni({ profil, cfg, appliances, zaznam, onInstalace }) {
   // Změněné nastavení (nebo první návštěva dne) → aktualizovat odběr na serveru.
   useEffect(() => {
     if (stav !== "zapnuto" || !odber.current) return undefined;
-    const otisk = `${new Date().toISOString().slice(0, 10)}|${nerusit}|${nastaveni}`;
+    const otisk = `${new Date().toISOString().slice(0, 10)}|${nerusit}|${zitra}|${nastaveni}`;
     if (store.get(KLIC_SYNC) === otisk) return undefined;
     const t = setTimeout(() => {
-      posli("odber", { sub: odber.current.toJSON(), nastaveni, nerusit })
+      posli("odber", { sub: odber.current.toJSON(), nastaveni, nerusit, zitra })
         .then(() => store.set(KLIC_SYNC, otisk))
         .catch((e) => setChyba(`Nastavení upozornění se nepodařilo uložit: ${e.message}`));
     }, 1500);
     return () => clearTimeout(t);
-  }, [stav, nastaveni, nerusit]);
+  }, [stav, nastaveni, nerusit, zitra]);
 
   if (!PUSH_KLIC) return null;
 
@@ -76,8 +79,8 @@ export function Upozorneni({ profil, cfg, appliances, zaznam, onInstalace }) {
       const reg = await navigator.serviceWorker.ready;
       const s = (await reg.pushManager.getSubscription())
         || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: klicNaBajty(PUSH_KLIC) });
-      await posli("odber", { sub: s.toJSON(), nastaveni, nerusit, uvitani: true });
-      store.set(KLIC_SYNC, `${new Date().toISOString().slice(0, 10)}|${nerusit}|${nastaveni}`);
+      await posli("odber", { sub: s.toJSON(), nastaveni, nerusit, zitra, uvitani: true });
+      store.set(KLIC_SYNC, `${new Date().toISOString().slice(0, 10)}|${nerusit}|${zitra}|${nastaveni}`);
       odber.current = s; setStav("zapnuto"); zaznam("upozorneni-zapnuto");
     } catch (e) {
       setChyba(`Upozornění se nepodařilo zapnout: ${e.message}`);
@@ -96,6 +99,19 @@ export function Upozorneni({ profil, cfg, appliances, zaznam, onInstalace }) {
   };
 
   const prepniKlid = (v) => { setNerusit(v); store.set(KLIC_NERUSIT, v ? "ano" : "ne"); };
+  const prepniZitra = (v) => { setZitra(v); store.set(KLIC_ZITRA, v ? "ano" : "ne"); zaznam(v ? "upozorneni-zitra" : "upozorneni-zitra-ne"); };
+  const volby = (
+    <>
+      <label className="check">
+        <input type="checkbox" checked={nerusit} onChange={(e) => prepniKlid(e.target.checked)} />
+        V noci (22–7) nerušit. Co poběží v noci, pošlu ve 21:55 jednou zprávou.
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={zitra} onChange={(e) => prepniZitra(e.target.checked)} />
+        V 17:55 mi pošli přehled zítřka: kdy bude nejlevněji, kdy nejdráž a kdy co poběží.
+      </label>
+    </>
+  );
 
   return (
     <section className="sec" id="upozorneni">
@@ -108,19 +124,13 @@ export function Upozorneni({ profil, cfg, appliances, zaznam, onInstalace }) {
         {stav === "zapnuto" && (
           <>
             <p className="pushStav zap"><i className="dot" />Upozornění jsou zapnutá v tomhle zařízení.</p>
-            <label className="check">
-              <input type="checkbox" checked={nerusit} onChange={(e) => prepniKlid(e.target.checked)} />
-              V noci (22–7) nerušit. Co poběží v noci, pošlu ve 21:55 jednou zprávou.
-            </label>
+            {volby}
             <div className="pushBtns"><button className="btn" onClick={vypni} disabled={pracuji}>Vypnout upozornění</button></div>
           </>
         )}
         {stav === "vypnuto" && (
           <>
-            <label className="check">
-              <input type="checkbox" checked={nerusit} onChange={(e) => prepniKlid(e.target.checked)} />
-              V noci (22–7) nerušit. Co poběží v noci, pošlu ve 21:55 jednou zprávou.
-            </label>
+            {volby}
             <div className="pushBtns">
               <button className="btn btnSolid" onClick={zapni} disabled={pracuji}>{pracuji ? "Zapínám…" : "Zapnout upozornění"}</button>
             </div>

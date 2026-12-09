@@ -6,6 +6,20 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.4.0] - 2026-12-09
+
+### Přidáno
+- **Nejlevnější okno na míru:** v plánu jde vybrat délka 1, 2, 3, 4 nebo 6 h (pamatuje se). Ukáže nejlevnější souvislé
+  okno v příštích 24 h a o kolik procent dráž by vyšlo začít hned (`oknoOdTed`). Hodí se na cokoli, co v nastavení není.
+- **„Hned teď by to bylo…“** u spotřebičů, které teprve poběží: cena při spuštění hned proti plánu, když je rozdíl
+  aspoň 1 Kč (`cenaPriStartuTed`; se sluncem se nesrovnává, nebylo by to poctivé).
+- **Přehled zítřka v upozorněních** (volitelný, výchozí vypnutý): v 17:55 nejlevnější tři hodiny zítřka, nejdražší
+  hodina a plán spotřebičů. Přepínač u upozornění, odběr si ho pamatuje (`zitra` v KV).
+- **Cena v názvu karty**, když je stránka na pozadí („Teď 10,95 Kč/kWh · Kdy zapnout“). Na popředí a pro vyhledávače
+  zůstává původní název.
+### Opraveno
+- Vysvětlení časového okna spotřebiče bylo v mužském rodě („by vyšel“) i u pračky a myčky – teď neutrálně.
+
 ## [1.3.0] - 2026-12-04
 
 ### Přidáno

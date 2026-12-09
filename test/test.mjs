@@ -18,7 +18,7 @@ import { FUNKCE, jePremium } from '../src/premium.js';
 import { zpravaNaDen, posliZpravu, nejlevnejsiOkno } from '../scripts/telegram.mjs';
 import { adresaWebu } from '../scripts/adresa.mjs';
 import { readFileSync, existsSync } from 'node:fs';
-import { planDne, blokyHodin, efektivniMarze, VYCHOZI_NASTAVENI } from '../src/logika.js';
+import { planDne, blokyHodin, efektivniMarze, VYCHOZI_NASTAVENI, oknoOdTed, cenaPriStartuTed, DELKY_OKNA } from '../src/logika.js';
 import { jeIos, nabidkaInstalace, skrytDo, textSdileni, pocetNaOdznak, klicNaBajty } from '../src/pwa.js';
 import { upozorneniProHodinu } from '../src/push.js';
 import { b64url, overOdber, novyVapid, vapidHlavicka, zasifruj, posliPush } from '../src/webpush.js';
@@ -645,6 +645,45 @@ t('hodinový běh bez dnešních cen nic nepošle', async () => {
   await apiPush(pozadavek('odber', { sub: subTest, nastaveni: nastText }), env);
   const v = await rozesli(env, { ted: new Date('2026-12-04T18:55:00Z'), latest: { days: {} }, ziskej: async () => null, posli: async () => assert.fail('nemá posílat') });
   assert.strictEqual(v.odeslano, 0);
+});
+
+
+console.log('\nnejlevnější okno na míru a „hned teď“:');
+const cenyP = (arr) => arr.map((price, h) => ({ h, price }));
+t('okno libovolné délky z nabídky, přes půlnoc na zítřek', () => {
+  const dnes = cenyP(Array.from({ length: 24 }, (_, h) => (h >= 22 ? 2 : 10)));
+  const zitra = cenyP(Array.from({ length: 24 }, (_, h) => (h < 2 ? 2 : 10)));
+  assert.deepStrictEqual(DELKY_OKNA, [1, 2, 3, 4, 6]);
+  const w = cheapestWindow(dnes, zitra, 20, 4);
+  assert.deepStrictEqual([w.start.day, w.start.h, w.end.day, w.end.h, w.avg], [0, 22, 1, 1, 2]);
+  assert.strictEqual(oknoOdTed(dnes, zitra, 20, 4), (10 + 10 + 2 + 2) / 4);
+  assert.strictEqual(oknoOdTed(dnes, null, 22, 4), null, 'bez zítřka se 4 h od 22:00 nevejdou');
+});
+t('cena při startu hned: souvisle od teď, bez panelů', () => {
+  const dnes = cenyP(Array.from({ length: 24 }, (_, h) => h));
+  const p = { hours: [3, 4], naHodinu: 0.6, pvUsed: 0, cost: 0.6 * 7 };
+  assert.ok(Math.abs(cenaPriStartuTed(p, dnes, null, 20) - 0.6 * (20 + 21)) < 1e-9);
+  assert.strictEqual(cenaPriStartuTed({ ...p, pvUsed: 1 }, dnes, null, 20), null, 'se sluncem nesrovnávat');
+  assert.strictEqual(cenaPriStartuTed(p, dnes, null, 23), null, 'po 23:00 bez zítřka nelze');
+});
+t('přehled zítřka v 17:55 jen pro ty, kdo ho chtějí', () => {
+  const zitraD = { ...denPush, eur: denPush.eur.map((x, h) => (h >= 13 && h < 16 ? 5 : x)) };
+  assert.deepStrictEqual(upozorneniProHodinu({ hodina: 18, dnes: denPush, zitra: zitraD, nastaveni: nastPush }), []);
+  const z = upozorneniProHodinu({ hodina: 18, dnes: denPush, zitra: zitraD, nastaveni: nastPush, prehledZitra: true });
+  assert.strictEqual(z.length, 1);
+  assert.strictEqual(z[0].tag, 'zitra');
+  assert.ok(z[0].title.includes('13:00–16:00'), z[0].title);
+  assert.ok(z[0].body.includes('Kč/kWh') && z[0].body.includes('Plán:'), z[0].body);
+  assert.deepStrictEqual(upozorneniProHodinu({ hodina: 18, dnes: denPush, zitra: null, nastaveni: nastPush, prehledZitra: true }), [], 'bez zítřejších cen nic');
+});
+t('Worker si přehled zítřka pamatuje u odběru a v 17:55 ho pošle', async () => {
+  const env = await envTest();
+  await apiPush(pozadavek('odber', { sub: subTest, nastaveni: nastText, zitra: true }), env);
+  assert.strictEqual(JSON.parse([...env.ODBERY.m.values()][0]).zitra, true);
+  const poslane = [];
+  await rozesli(env, { ted: new Date('2026-12-04T16:55:00Z'), latest: { days: { '2026-12-04': denPush, '2026-12-05': denPush } },
+    ziskej: async () => null, posli: async (sub, zprava) => { poslane.push(zprava); return { ok: true }; } });
+  assert.ok(poslane.some((z) => z.tag === 'zitra'), JSON.stringify(poslane));
 });
 
 console.log('\nčeština:');

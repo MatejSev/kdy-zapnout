@@ -5,7 +5,7 @@ import {
 } from "./tarify.js";
 import {
   toFinalPrices, optimize, actionFor, odpocet, dayCharacter, buildIcs, isoDay,
-  cheapestWindow, oknoPopis, tier, hoursLabel, dni, czDate, backtest,
+  cheapestWindow, oknoPopis, oknoOdTed, cenaPriStartuTed, DELKY_OKNA, tier, hoursLabel, dni, czDate, backtest,
   PROFILY, VYCHOZI_PROFIL, mesicniPrehled, csvHodiny, csvDny, srovnaniSFixem,
   SABLONY, novySpotrebic, doplnSpotrebice, prepniKonflikt, odeberSpotrebic,
   zakodujNastaveni, dekodujNastaveni, vHodin, pocetSpotrebicu,
@@ -264,6 +264,19 @@ export default function App() {
   // číslo na ikoně nainstalované aplikace: kolik spotřebičů má teď běžet
   const odznak = isToday && opt ? pocetNaOdznak(opt.plan.map((p) => actionFor(p, now.getHours(), now.getMinutes(), true))) : 0;
   useOdznak(odznak);
+
+  // Cena v názvu karty, jen když je stránka na pozadí: v liště prohlížeče je pak vidět,
+  // kolik elektřina stojí teď, aniž by se na kartu přepínalo. Vyhledávače vidí původní název.
+  const cenaTed = todayPrices?.[now.getHours()]?.price;
+  useEffect(() => {
+    const prepni = () => {
+      document.title = document.visibilityState === "hidden" && Number.isFinite(cenaTed)
+        ? `Teď ${fmt(cenaTed)} Kč/kWh · Kdy zapnout` : PUVODNI_TITULEK;
+    };
+    prepni();   // nová hodina, zatímco je karta na pozadí
+    document.addEventListener("visibilitychange", prepni);
+    return () => { document.removeEventListener("visibilitychange", prepni); document.title = PUVODNI_TITULEK; };
+  }, [cenaTed]);
   const shownDate = isToday ? isoDay(0) : isoDay(1);
 
   const update = (patch) => {
@@ -350,7 +363,7 @@ export default function App() {
         {prices && opt && (
           <div className="today">
             <PlanList plan={opt.plan} now={now} isToday={isToday}
-              okno={cheapestWindow(todayPrices, tomorrowPrices, now.getHours(), 3)}
+              todayPrices={todayPrices} tomorrowPrices={tomorrowPrices}
               onIcs={() => { stahnoutIcs(opt.plan, shownDate); zaznam("kalendar-stazeni"); }}
               onInstall={instalace.maPrompt ? instalace.nainstaluj : null}
               uspora={bt.perMonth} />
@@ -478,7 +491,7 @@ function popisPosunu(p) {
 function popisOkna(p) {
   const o = p.oknoOmezilo;
   const kdy = `${o.od}:00 a ${o.do === 24 ? "půlnocí" : `${o.do}:00`}`;
-  return `Jen mezi ${kdy}, jak má nastavené. Bez toho omezení by vyšel o ${fmtCzk(o.priplatek)} levněji`
+  return `Jen mezi ${kdy}, jak je nastavené. Bez toho omezení by to vyšlo o ${fmtCzk(o.priplatek)} levněji`
     + ` (${hoursLabel(o.hodiny)}). Změníš v Nastavení → Spotřebiče.`;
 }
 
@@ -731,7 +744,43 @@ function Horizon({ prices, plan, isToday, now, vybrana, setVybrana }) {
 }
 
 // ═══ Plán jako jízdní řád ══════════════════════════════════════
-function PlanList({ plan, now, isToday, okno, onIcs, onInstall, uspora }) {
+// ═══ Nejlevnější okno na míru ══════════════════════════════════
+// Pro cokoli, co v nastavení není (žehlení, sušení, nabíjení kola…):
+// vybereš délku a ukáže se nejlevnější souvislé okno v příštích
+// 24 hodinách a o kolik dráž by vyšlo začít hned.
+const KLIC_DELKA = "kdyzapnout:okno-delka";
+const PUVODNI_TITULEK = typeof document === "undefined" ? "Kdy zapnout" : document.title;
+function NejlevnejsiOkno({ today, tomorrow, nowH }) {
+  const [delka, setDelka] = useState(() => {
+    try { const d = Number(localStorage.getItem(KLIC_DELKA)); return DELKY_OKNA.includes(d) ? d : 3; } catch { return 3; }
+  });
+  const vyber = (d) => { setDelka(d); try { localStorage.setItem(KLIC_DELKA, String(d)); } catch { /* nevadí */ } };
+  const okno = cheapestWindow(today, tomorrow, nowH, delka);
+  const hned = oknoOdTed(today, tomorrow, nowH, delka);
+  const zacinaTed = okno && okno.start.day === 0 && okno.start.h === nowH;
+  const draz = okno && hned != null && okno.avg > 0 ? Math.round((hned / okno.avg - 1) * 100) : 0;
+  return (
+    <div className="okno">
+      <div className="oknoHead">
+        <span>Nejlevnější okno na</span>
+        <div className="chips oknoChips" role="radiogroup" aria-label="Délka okna v hodinách">
+          {DELKY_OKNA.map((d) => (
+            <button key={d} role="radio" aria-checked={d === delka} className={d === delka ? "chip chipOn" : "chip"}
+              onClick={() => vyber(d)}>{d} h</button>
+          ))}
+        </div>
+      </div>
+      {okno ? (
+        <p className="winLine">
+          V příštích 24 hodinách: <span className="winVal">{oknoPopis(okno)}</span>, v průměru {fmt(okno.avg)} Kč za kWh.
+          {zacinaTed ? " Začíná právě teď." : draz >= 5 && ` Začít hned by vyšlo na ${fmt(hned)} Kč, o ${draz} % dráž.`}
+        </p>
+      ) : <p className="winLine">Na tak dlouhé okno zatím nejsou ceny.</p>}
+    </div>
+  );
+}
+
+function PlanList({ plan, now, isToday, todayPrices, tomorrowPrices, onIcs, onInstall, uspora }) {
   const nowH = now.getHours(), nowM = now.getMinutes();
   const polozky = plan.filter((p) => !p.infeasible && p.hours?.length)
     .map((p) => ({ p, a: actionFor(p, nowH, nowM, isToday) }))
@@ -744,12 +793,7 @@ function PlanList({ plan, now, isToday, okno, onIcs, onInstall, uspora }) {
   return (
     <section className="blok planBlok" id="plan" aria-labelledby="planH">
       <h2 className="secH" id="planH">{isToday ? "Plán na dnes" : "Plán na zítřek"}</h2>
-      {isToday && okno && (
-        <p className="winLine">
-          Nejlevnější tři hodiny v příštích 24 hodinách: <span className="winVal">{oknoPopis(okno)}</span>,
-          v průměru {fmt(okno.avg)} Kč.
-        </p>
-      )}
+      {isToday && todayPrices && <NejlevnejsiOkno today={todayPrices} tomorrow={tomorrowPrices} nowH={nowH} />}
 
       {polozky.length === 0 ? (
         <p className="prazdno">Zapni si v nastavení aspoň jeden spotřebič a ukáže se tu, kdy ho pustit.</p>
@@ -762,6 +806,11 @@ function PlanList({ plan, now, isToday, okno, onIcs, onInstall, uspora }) {
                 <span className="rowName">{p.name}</span>
                 <span className="rowMeta">
                   {fmtCzk(p.cost)}{p.pvUsed > 0.05 && `, z toho ${fmt(p.pvUsed, 1)} kWh z panelů`}
+                  {a.kind === "later" && (() => {
+                    const ted = cenaPriStartuTed(p, todayPrices ?? [], tomorrowPrices, nowH);
+                    return ted != null && ted - p.cost >= 1
+                      ? <span className="rowTed"> · hned teď by to bylo {fmtCzk(ted)}</span> : null;
+                  })()}
                 </span>
                 {p.posunuto && <span className="rowNote">{popisPosunu(p)}</span>}
                 {!p.posunuto && p.oknoOmezilo && <span className="rowNote">{popisOkna(p)}</span>}
@@ -1807,6 +1856,11 @@ input:focus,select:focus{border-color:var(--save);outline:none}
   .blok+.blok{border-top:none;border-left:1px solid var(--line)}
 }
 .winLine{color:var(--dim);font-size:14px;margin-top:8px}
+.okno{margin:6px 0 4px}
+.oknoHead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:14px;color:var(--dim)}
+.oknoChips{margin-top:0;gap:6px}
+.oknoChips .chip{padding:5px 11px;border-radius:10px}
+.rowTed{color:var(--dim)}
 .winVal{color:var(--ink);font-weight:700}
 .rows{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
 .planBlok{container-type:inline-size}

@@ -8,15 +8,21 @@
 // Noční klid (výchozí zapnutý, 22–7): v noci nic nepípá. Co v noci
 // poběží, přijde ve 21:55 jedním souhrnem, ať si uživatel nastaví
 // odložený start nebo časovač.
+//
+// Přehled zítřka (volitelný, výchozí vypnutý): v 17:55 nejlevnější
+// tři hodiny zítřka, nejdražší hodina a plán spotřebičů.
 // ───────────────────────────────────────────────────────────────
-import { planDne, blokyHodin } from "./logika.js";
+import { planDne, blokyHodin, cheapestWindow } from "./logika.js";
 
 export const KLID_OD = 22;
 export const KLID_DO = 7;
+/** Večerní přehled zítřka (volitelný) chodí v 17:55 – zítřejší ceny OTE zveřejňuje kolem 13. hodiny. */
+export const PREHLED_ZITRA = 18;
 
 const vKlidu = (h) => h >= KLID_OD || h < KLID_DO;
 const cas = (h) => `${h % 24}:00`;
 const kc = (x) => `${Math.round(x)} Kč`;
+const kcKwh = (x) => `${x.toFixed(2).replace(".", ",")} Kč/kWh`;
 const vycet = (j) => (j.length <= 1 ? (j[0] ?? "") : `${j.slice(0, -1).join(", ")} a ${j[j.length - 1]}`);
 
 /** Bloky spotřebičů z plánu: [{ nazev, od, do, cena|null }]. */
@@ -41,10 +47,11 @@ const radek = (b) => `${b.nazev} ${cas(b.od)}–${cas(b.do)}${b.cena != null ? `
  * @param {object|null} o.zitra  následující den (kvůli nočnímu souhrnu)
  * @param {object} o.nastaveni   { cfg, appliances } z dekodujNastaveni
  * @param {boolean} o.nerusit    noční klid
+ * @param {boolean} o.prehledZitra  večerní přehled zítřka
  * @param {Array} o.dodavatele   DODAVATELE z nastaveni.js
  * @returns {Array<{title, body, tag}>}
  */
-export function upozorneniProHodinu({ hodina, dnes, zitra = null, nastaveni, nerusit = true, dodavatele = [] }) {
+export function upozorneniProHodinu({ hodina, dnes, zitra = null, nastaveni, nerusit = true, prehledZitra = false, dodavatele = [] }) {
   if (!dnes?.eur?.length) return [];
   const { cfg, appliances } = nastaveni;
   const out = [];
@@ -71,6 +78,20 @@ export function upozorneniProHodinu({ hodina, dnes, zitra = null, nastaveni, ner
         title: `V noci je levno: ${vycet([...new Set(noc.map((b) => b.nazev))])}`,
         body: `${noc.map(radek).join(" · ")}. Nastav odložený start nebo časovač, v noci už upozornění nepošlu.`,
         tag: "noc",
+      });
+    }
+  }
+  if (prehledZitra && hodina === PREHLED_ZITRA && zitra?.eur?.length) {
+    const z = planDne(zitra, cfg, appliances, dodavatele);
+    const okno = cheapestWindow(z.prices, null, 0, 3);
+    const nejdraz = z.prices.reduce((m, x, h) => (x.price > m.price ? { h, price: x.price } : m), { h: 0, price: -Infinity });
+    const plan = bloky(z.plan).map((b) => `${b.nazev} ${cas(b.od)}–${cas(b.do)}`);
+    if (okno) {
+      out.push({
+        title: `Zítra nejlevněji ${cas(okno.start.h)}–${cas(okno.end.h + 1)}`,
+        body: `V průměru ${kcKwh(okno.avg)}, nejdráž v ${cas(nejdraz.h)} (${kcKwh(nejdraz.price)}).`
+          + (plan.length ? ` Plán: ${plan.join(" · ")}.` : ""),
+        tag: "zitra",
       });
     }
   }

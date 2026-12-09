@@ -9,7 +9,7 @@
 | **Data** | git: `public/data/` | `prices/RRRR-MM-DD.json`, `latest.json`, `kalendar/*.ics` (ADR-0101) | commit `data: ceny …` |
 | **Web** | Cloudflare Workers static assets (`dist/`) | React 18 + Vite 8, PWA (service worker), písma z vlastního webu | Cloudflare přestaví po každém commitu |
 | **Worker** | Cloudflare (`src/worker.js`) | `/data/latest.json`: doplní chybějící dnešek / zítřek z OTE, mezipaměť 6 h (chyba 10 min); `/api/push/*`: odběr upozornění (KV `ODBERY`) | při požadavku |
-| **Upozornění** | Cloudflare Cron Trigger (`55 * * * *`) | Worker spočítá plán každého odběru (`src/push.js`) a pošle Web Push (`src/webpush.js`, VAPID + aes128gcm), ADR-0103 | každou hodinu v :55 |
+| **Upozornění** | Cloudflare Cron Trigger (`55 * * * *`) | Worker spočítá plán každého odběru (`src/push.js`; v 17:55 volitelně přehled zítřka) a pošle Web Push (`src/webpush.js`, VAPID + aes128gcm), ADR-0103 | každou hodinu v :55 |
 | **Záloha webu** | GitHub Pages | stejný `dist/` z `web.yml` | denně |
 | **Telegram** | GitHub Actions (`scripts/telegram.mjs`) | denní plán do kanálu (volitelné) | po sběru |
 | **Monitoring** | Projekt manager (Cloudflare), GoatCounter | kontrola zvenku, verze, zpětná vazba a chyby z prohlížečů → přehled + ntfy; návštěvnost bez cookies | každých 5 min |

@@ -205,7 +205,7 @@ export function planDne(den, cfg, appliances, dodavatele = []) {
   const prices = toFinalPrices(den.eur, { ...c, margin: efektivniMarze(c, dodavatele), eurCzk: den.eurCzk });
   const pv = (den.pv ?? []).map((v) => Math.round((v ?? 0) * (c.kwp || 0) * 100) / 100);
   const baseLoad = new Array(prices.length).fill(c.baseLoadPerHour);
-  return optimize({ prices, pv, baseLoad, feedIn: c.feedIn, appliances, maxKw: c.maxKw });
+  return { ...optimize({ prices, pv, baseLoad, feedIn: c.feedIn, appliances, maxKw: c.maxKw }), prices };
 }
 
 /** Souvislé bloky hodin: [3,4,23] → [[3,5],[23,24]] (konec je výlučný). */
@@ -314,6 +314,30 @@ export function cheapestWindow(today, tomorrow, nowH, len = 3) {
     if (!best || avg < best.avg) best = { start: w[0], end: w[len - 1], avg };
   }
   return best;
+}
+
+/** Délky, které jde v „nejlevnějším okně“ vybrat (hodiny). */
+export const DELKY_OKNA = [1, 2, 3, 4, 6];
+
+/**
+ * Průměrná cena okna dané délky, které začne hned teď (pro srovnání
+ * s nejlevnějším oknem). Navazuje přes půlnoc na zítřek, když je znám.
+ */
+export function oknoOdTed(today, tomorrow, nowH, len = 3) {
+  const seq = [...today.slice(nowH), ...(tomorrow ?? [])].slice(0, len).map((x) => x?.price);
+  if (seq.length < len || !seq.every(Number.isFinite)) return null;
+  return seq.reduce((a, b) => a + b, 0) / len;
+}
+
+/**
+ * Kolik by spotřebič stál, kdyby se pustil hned (souvisle od této hodiny).
+ * Bez panelů – s výrobou ze slunce by srovnání nebylo poctivé, tehdy null.
+ */
+export function cenaPriStartuTed(p, today, tomorrow, nowH) {
+  if (!p?.hours?.length || !(p.naHodinu > 0) || p.pvUsed > 0.05) return null;
+  const seq = [...today.slice(nowH), ...(tomorrow ?? [])].slice(0, p.hours.length).map((x) => x?.price);
+  if (seq.length < p.hours.length || !seq.every(Number.isFinite)) return null;
+  return seq.reduce((a, c) => a + c * p.naHodinu, 0);
 }
 
 export const denSlovo = (d) => (d === 0 ? "dnes" : "zítra");

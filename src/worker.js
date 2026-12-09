@@ -15,7 +15,7 @@
 // Upozornění do telefonu (Web Push, volitelné – docs/POSTUP.md v1.3.0):
 //   POST /api/push/odber     uloží odběr a nastavení uživatele (KV ODBERY)
 //   POST /api/push/odhlasit  odběr smaže
-//   cron každou hodinu v :55 pošle, komu za 5 minut začíná spotřebič
+//   cron každou hodinu v :55 pošle, komu za 5 minut začíná spotřebič (v 17:55 i přehled zítřka, kdo chce)
 // Bez KV ODBERY nebo tajemství VAPID_SOUKROMY se nic nezapne a web jede dál.
 // ───────────────────────────────────────────────────────────────
 
@@ -135,7 +135,7 @@ export async function apiPush(request, env) {
   let sub;
   try { sub = overOdber(telo?.sub); dekodujNastaveni(telo?.nastaveni); }
   catch (e) { return json({ chyba: e.message }, 400); }
-  const zaznam = { sub, nastaveni: String(telo.nastaveni), nerusit: telo.nerusit !== false, od: new Date().toISOString() };
+  const zaznam = { sub, nastaveni: String(telo.nastaveni), nerusit: telo.nerusit !== false, zitra: telo.zitra === true, od: new Date().toISOString() };
   if (telo.uvitani) {
     const r = await posliPush(sub, { title: 'Upozornění jsou zapnutá', body: 'Pět minut před startem spotřebiče ti sem přijde zpráva.', tag: 'uvitani' }, vapid(env), { ttl: 600 });
     if (!r.ok) return json({ chyba: `push služba odmítla zprávu (${r.stav})` }, 502);
@@ -165,7 +165,8 @@ export async function rozesli(env, { ted = new Date(), latest, ziskej, posli = p
       if (!z) continue;
       let zpravy;
       try {
-        zpravy = upozorneniProHodinu({ hodina, dnes, zitra, nastaveni: dekodujNastaveni(z.nastaveni), nerusit: z.nerusit, dodavatele: DODAVATELE });
+        zpravy = upozorneniProHodinu({ hodina, dnes, zitra, nastaveni: dekodujNastaveni(z.nastaveni), nerusit: z.nerusit,
+          prehledZitra: z.zitra === true, dodavatele: DODAVATELE });
       } catch (e) { vysledek.chyb++; console.warn('upozornění: chybné nastavení odběru', e?.message); continue; }
       for (const zprava of zpravy) {
         if (vysledek.odeslano >= MAX_ODESLANI) { vysledek.chyb++; continue; }

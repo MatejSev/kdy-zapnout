@@ -92,7 +92,8 @@ První zpráva přijde při nejbližším odpoledním běhu. Když se něco nepo
 #### C.7 Upozornění do telefonu (Web Push)
 
 Pět minut před startem spotřebiče přijde do telefonu zpráva, spočítaná z vlastního nastavení každého uživatele
-(tarif, dodavatel, spotřebiče). V noci (22–7) nepípá, noční starty pošle ve 21:55 jedním souhrnem. Na Androidu
+(tarif, dodavatel, spotřebiče). V noci (22–7) nepípá, noční starty pošle ve 21:55 jedním souhrnem. Kdo chce, dostane v 17:55 i přehled zítřka
+(přepínač u upozornění, výchozí vypnutý). Na Androidu
 funguje v Chromu i bez instalace, na iPhonu (iOS 16.4+) jen v aplikaci přidané na plochu. Zdarma, odesílá to
 Worker na Cloudflaru (ADR-0103). **Asi 15 minut, jednou.**
 
@@ -195,6 +196,8 @@ Podrobný přehled najdeš přímo na webu v záložce **Co všechno umí**. Ve 
 **Premium, teď zdarma:** kalendář, který se sám aktualizuje a posílá připomínky, upozornění na výjimečně rozkolísaný den, historie s měsíčním přehledem, export do tabulky.
 
 **Předpoklady, které jsou v číslech:** spotřeba spotřebičů je typický odhad, počítá se s dodržením plánu, úspora je proti spouštění kdykoli (ne proti fixnímu tarifu), předpověď slunce je pro střed republiky, kalendáře k odběru počítají s obecným tarifem D02d.
+
+**Nejlevnější okno na míru:** v plánu jde vybrat 1–6 hodin a stránka najde nejlevnější souvislé okno v příštích 24 hodinách (přes půlnoc, když jsou zítřejší ceny) a řekne, o kolik procent dráž by bylo začít hned. U spotřebičů, které teprve poběží, ukáže, kolik by stály při spuštění hned (bez panelů – se sluncem by srovnání nebylo poctivé).
 
 **Časové okno spotřebiče** (pračka a sušička 6–22, aby v noci nerušily) taky stojí peníze. Když by bez něj spotřebič vyšel aspoň o 0,50 Kč levněji, plán to u něj napíše i s nejlevnějšími hodinami.
 

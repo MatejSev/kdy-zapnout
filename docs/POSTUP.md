@@ -5,6 +5,24 @@ commit do `main` → Cloudflare přestaví a nasadí web; data sbírá `web.yml`
 
 ---
 
+# v1.4.0: Okno na míru, „hned teď“, přehled zítřka
+
+1. **Nahrání na GitHub** (Git Bash):
+   ```bash
+   cd kdy-zapnout && git pull
+   git rm -r -q . && unzip -q -o ~/Downloads/kdy-zapnout-v1.4.0.zip -d /tmp/n && cp -a /tmp/n/kdy-zapnout/. .
+   git checkout HEAD -- public/data      # nech si nejnovější ceny z GitHubu
+   git add -A && git commit -m "release: v1.4.0" && git push
+   git tag -a v1.4.0 -m v1.4.0 && git push --follow-tags
+   ```
+   Tvoje `PUSH_KLIC` a ID KV ve `wrangler.jsonc` jsou v balíčku zachované.
+2. **Ověř:** `…/version.json` ukazuje `1.4.0`. V Plánu na dnes jsou tlačítka 1 h – 6 h, u spotřebičů, které teprve
+   poběží, „hned teď by to bylo …“. Kdo má stránku otevřenou z v1.3.0, uvidí proužek „Je tu nová verze“.
+3. **Upozornění:** u „Upozornění v telefonu“ přibyl přepínač „V 17:55 mi pošli přehled zítřka“. Nic nastavovat
+   nemusíš, Worker ho umí po nasazení sám.
+
+---
+
 # v1.3.0: Instalace do telefonu, upozornění, sdílení
 
 1. **Nahrání na GitHub** (Git Bash, stejně jako minule):
