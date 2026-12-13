@@ -16,6 +16,10 @@ export const OTE_ADRESY = [
 ];
 const CNB = 'https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/denni_kurz.txt';
 const METEO = 'https://api.open-meteo.com/v1/forecast';
+// Záložní zdroje kurzu, když cnb.cz z GitHubu neodpovídá (12/2026: UND_ERR_CONNECT_TIMEOUT).
+// ECB a Frankfurter (veřejné API nad daty ECB, jiný server) se od ČNB liší jen v setinách.
+const ECB = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
+const FRANKFURTER = 'https://api.frankfurter.dev/v1/latest?base=EUR&symbols=CZK';
 
 const HLAVICKY = {
   'User-Agent': 'Mozilla/5.0 (compatible; kdy-zapnout/1.4; +https://kdyzapnout.tachynous.workers.dev/)',
@@ -110,12 +114,71 @@ export function zpracujOte(j, datum) {
   return naHodiny(body);
 }
 
-export async function stahniKurz({ limitMs = LIMIT_MS } = {}) {
+/** Rozumný rozsah kurzu EUR/CZK – chrání před nesmyslem z rozbité odpovědi. */
+export const kurzDavaSmysl = (k) => Number.isFinite(k) && k > 15 && k < 40;
+
+export async function stahniKurzCnb({ limitMs = LIMIT_MS } = {}) {
   const r = await stahni(CNB, { nazev: 'ČNB', limitMs });
   const radek = (await r.text()).split('\n').find((l) => l.includes('|EUR|'));
   if (!radek) throw new Error('ČNB: nenašel jsem kurz eura');
   const sloupce = radek.split('|');
   return Number(sloupce[4].replace(',', '.')) / Number(sloupce[2].replace(',', '.'));
+}
+
+/** Kurz z denního XML ECB (<Cube currency='CZK' rate='24.335'/>). */
+export function zpracujEcb(xml) {
+  const m = String(xml).match(/currency=['"]CZK['"]\s+rate=['"]([\d.]+)['"]/);
+  if (!m) throw new Error('ECB: nenašel jsem kurz CZK');
+  return Number(m[1]);
+}
+
+export async function stahniKurzEcb({ limitMs = LIMIT_MS } = {}) {
+  return zpracujEcb(await (await stahni(ECB, { nazev: 'ECB', limitMs, headers: { ...HLAVICKY, Accept: 'application/xml,text/xml,*/*' } })).text());
+}
+
+export async function stahniKurzFrankfurter({ limitMs = LIMIT_MS } = {}) {
+  const j = await (await stahni(FRANKFURTER, { nazev: 'Frankfurter', limitMs })).json();
+  const k = Number(j?.rates?.CZK);
+  if (!Number.isFinite(k)) throw new Error('Frankfurter: chybí kurz CZK');
+  return k;
+}
+
+export const KURZ_ZDROJE = [['ČNB', stahniKurzCnb], ['ECB', stahniKurzEcb], ['Frankfurter', stahniKurzFrankfurter]];
+/** Jak starý smí být poslední známý kurz, aby se použil jako nouzové řešení. */
+export const KURZ_MAX_STARI_DNU = 14;
+
+/**
+ * Kurz EUR/CZK: ČNB → ECB → Frankfurter → poslední známý z uložených dat.
+ * Vrací { kurz, zdroj, chyby }. `posledni` = { kurz, datum } z předchozích dní.
+ * Kurz se za den hýbe o desetiny procenta, takže pár dní starý kurz cenu
+ * prakticky nezmění – lepší než nechat kvůli němu celý sběr cen spadnout.
+ */
+export async function ziskejKurz({ limitMs = LIMIT_MS, zdroje = KURZ_ZDROJE, posledni = null, dnes = prahaDatum(0) } = {}) {
+  const chyby = [];
+  for (const [nazev, fn] of zdroje) {
+    try {
+      const kurz = await fn({ limitMs });
+      if (!kurzDavaSmysl(kurz)) throw new Error(`${nazev}: nesmyslný kurz ${kurz}`);
+      return { kurz, zdroj: nazev, chyby };
+    } catch (e) { chyby.push(e.message); }
+  }
+  if (posledni && kurzDavaSmysl(posledni.kurz)) {
+    const stari = Math.round((Date.parse(dnes) - Date.parse(posledni.datum)) / 864e5);
+    if (stari >= 0 && stari <= KURZ_MAX_STARI_DNU) return { kurz: posledni.kurz, zdroj: `poslední známý (${posledni.datum})`, chyby };
+    chyby.push(`poslední známý kurz je z ${posledni.datum}, příliš starý`);
+  }
+  throw new Error(`kurz EUR/CZK nedostupný: ${chyby.join('; ')}`);
+}
+
+/** Poslední známý kurz z dat (latest.json nebo dny): { kurz, datum } nebo null. */
+export function posledniZnamyKurz(days = {}) {
+  const d = Object.keys(days).filter((k) => kurzDavaSmysl(days[k]?.eurCzk)).sort().pop();
+  return d ? { kurz: days[d].eurCzk, datum: d } : null;
+}
+
+/** Kompatibilita: jen číslo kurzu (bez posledního známého). */
+export async function stahniKurz({ limitMs = LIMIT_MS } = {}) {
+  return (await ziskejKurz({ limitMs })).kurz;
 }
 
 /**

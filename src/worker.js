@@ -19,7 +19,7 @@
 // Bez KV ODBERY nebo tajemství VAPID_SOUKROMY se nic nezapne a web jede dál.
 // ───────────────────────────────────────────────────────────────
 
-import { prahaDatum, stahniOte, stahniKurz, stahniSlunce } from '../scripts/zdroje.mjs';
+import { prahaDatum, stahniOte, stahniSlunce, ziskejKurz, posledniZnamyKurz } from '../scripts/zdroje.mjs';
 import { dekodujNastaveni } from './logika.js';
 import { DODAVATELE, PUSH_KLIC, WEB_ADRESA } from './nastaveni.js';
 import { upozorneniProHodinu } from './push.js';
@@ -41,7 +41,8 @@ export function prahaHodina(ted = new Date()) {
 export async function stahniDen(datum, z = {}) {
   const {
     ote = (d) => stahniOte(d, { limitMs: LIMIT_DOTAZU_MS }),
-    kurz = () => stahniKurz({ limitMs: LIMIT_DOTAZU_MS }),
+    // ČNB → ECB → Frankfurter → poslední známý kurz z latest.json (z.posledniKurz)
+    kurz = async () => (await ziskejKurz({ limitMs: LIMIT_DOTAZU_MS, posledni: z.posledniKurz ?? null })).kurz,
     slunce = (d) => stahniSlunce(d, undefined, undefined, undefined, { limitMs: LIMIT_DOTAZU_MS }),
   } = z;
   const [hodiny, eurCzk, pv] = await Promise.all([ote(datum), kurz(), slunce(datum).catch(() => [])]);
@@ -206,7 +207,9 @@ export default {
     ctx.waitUntil((async () => {
       try {
         const r = await env.ASSETS.fetch(new Request(`https://assets.local${CESTA}`));
-        const v = await rozesli(env, { ted: new Date(controller.scheduledTime), latest: await r.json(), ziskej: (d) => denSMezipameti(d, ctx) });
+        const latest = await r.json();
+        const posledniKurz = posledniZnamyKurz(latest.days);
+        const v = await rozesli(env, { ted: new Date(controller.scheduledTime), latest, ziskej: (d) => denSMezipameti(d, ctx, { posledniKurz }) });
         console.log('upozornění', JSON.stringify(v));
       } catch (e) { console.error('upozornění selhala', e?.message); }
     })());
@@ -221,7 +224,8 @@ export default {
 
     try {
       const latest = await statika.clone().json();
-      const doplneno = await doplnSLimitem(latest, { ziskej: (d) => denSMezipameti(d, ctx), ctx });
+      const posledniKurz = posledniZnamyKurz(latest.days);
+      const doplneno = await doplnSLimitem(latest, { ziskej: (d) => denSMezipameti(d, ctx, { posledniKurz }), ctx });
       if (doplneno === latest) return statika;
       return new Response(JSON.stringify(doplneno), {
         headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',

@@ -6,6 +6,17 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.4.2] - 2026-12-13
+
+### Opraveno
+- **Sběr padal kvůli ČNB** (běh #186: `ČNB: UND_ERR_CONNECT_TIMEOUT` z GitHub Actions), ač OTE fungovalo. Kurz EUR/CZK
+  má teď řetězec ČNB → ECB → Frankfurter → poslední známý kurz z `latest.json` (nejvýš 14 dní starý; za den se hýbe
+  o desetiny procenta). Nouzový zdroj se u běhu ohlásí jako žluté varování, sběr cen kvůli kurzu nespadne.
+- Kurz se stahuje jednou za běh (dřív zvlášť pro dnešek a zítřek) a ukládá se jeho zdroj (`eurCzkSource` v `prices/*.json`).
+- Sběr upřednostňuje IPv4 a rychle přepíná rodinu adres (`dns.setDefaultResultOrder('ipv4first')`, `autoSelectFamily`).
+- Worker používá stejný řetězec kurzu včetně posledního známého z `latest.json`.
+- 7 nových testů (137 celkem).
+
 ## [1.4.1] - 2026-12-13
 
 ### Opraveno

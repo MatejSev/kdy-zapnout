@@ -10,9 +10,11 @@
 // ───────────────────────────────────────────────────────────────
 
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
+import dns from 'node:dns';
+import net from 'node:net';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { prahaDatum, stahniCeny, stahniKurz, stahniSlunce } from './zdroje.mjs';
+import { prahaDatum, stahniCeny, stahniKurz, stahniSlunce, ziskejKurz, posledniZnamyKurz } from './zdroje.mjs';
 import { toFinalPrices, buildFeedIcs, backtest, dayCharacter, PROFILY } from '../src/logika.js';
 import { zpravaNaDen, posliZpravu } from './telegram.mjs';
 import { adresaWebu } from './adresa.mjs';
@@ -47,9 +49,11 @@ export async function sberDne(datum, zavislosti = {}) {
     return { datum, preskoceno: true };
   }
 
-  const [ceny, eurCzk, vykon] = await Promise.allSettled([stahni(datum), kurz(), slunce(datum)]);
+  const [ceny, kurzVysl, vykon] = await Promise.allSettled([stahni(datum), kurz(), slunce(datum)]);
   if (ceny.status !== 'fulfilled') throw new Error(`${datum}: ${ceny.reason.message}`);
-  if (eurCzk.status !== 'fulfilled') throw new Error(`${datum}: ${eurCzk.reason.message}`);
+  if (kurzVysl.status !== 'fulfilled') throw new Error(`${datum}: ${kurzVysl.reason.message}`);
+  // kurz() vrací číslo (starší volání) nebo { kurz, zdroj } ze ziskejKurz
+  const eurCzk = typeof kurzVysl.value === 'number' ? { kurz: kurzVysl.value, zdroj: null } : kurzVysl.value;
 
   const pv = vykon.status === 'fulfilled' ? vykon.value : [];
   if (vykon.status !== 'fulfilled') log(`  ${datum}: předpověď slunce nedostupná (${vykon.reason.message}), pokračuji bez ní`);
@@ -57,7 +61,8 @@ export async function sberDne(datum, zavislosti = {}) {
   const zaznam = {
     date: datum,
     collectedAt: new Date().toISOString(),
-    eurCzk: Math.round(eurCzk.value * 1000) / 1000,
+    eurCzk: Math.round(eurCzk.kurz * 1000) / 1000,
+    ...(eurCzk.zdroj ? { eurCzkSource: eurCzk.zdroj } : {}),
     source: ceny.value.zdroj,
     hours: ceny.value.hodiny.map((h) => ({ hour: h.hour, eurMwh: h.eurMwh, radiation: pv[h.hour] ?? null })),
   };
@@ -65,8 +70,27 @@ export async function sberDne(datum, zavislosti = {}) {
 
   await mkdir(CENY, { recursive: true });
   await writeFile(soubor, JSON.stringify(zaznam, null, 1), 'utf8');
-  log(`  ${datum}: uloženo ${zaznam.hours.length} hodin ze zdroje ${zaznam.source}, kurz ${zaznam.eurCzk}`);
+  log(`  ${datum}: uloženo ${zaznam.hours.length} hodin ze zdroje ${zaznam.source}, kurz ${zaznam.eurCzk}${eurCzk.zdroj ? ` (${eurCzk.zdroj})` : ''}`);
   return zaznam;
+}
+
+/**
+ * Kurz pro celý běh: stáhne se jednou (ne zvlášť pro dnešek a zítřek) řetězcem
+ * ČNB → ECB → Frankfurter → poslední známý z latest.json. Nouzové zdroje se ohlásí
+ * jako žluté varování u běhu, sběr cen kvůli kurzu nespadne.
+ */
+export function kurzProBeh({ ziskej = ziskejKurz, nactiPosledni = async () => posledniZnamyKurz((await nactiJson(join(DATA, 'latest.json')))?.days) } = {}) {
+  let slib = null;
+  return () => {
+    slib ??= (async () => {
+      const v = await ziskej({ posledni: await nactiPosledni() });
+      if (v.chyby.length) log(`  kurz: ${v.chyby.join('; ')}`);
+      log(`  kurz EUR/CZK ${v.kurz} ze zdroje ${v.zdroj}`);
+      if (v.zdroj !== 'ČNB') console.log(`::warning::Kurz EUR/CZK ze zdroje ${v.zdroj} (ČNB nedostupná: ${v.chyby[0] ?? '?'})`);
+      return v;
+    })();
+    return slib;
+  };
 }
 
 /** Jeden soubor pro stránku: posledních N dní plus zítřek. */
@@ -137,14 +161,21 @@ export async function oznamZitrek(latest, dnes, zitra, { token, chat, odkaz, fet
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dnes = prahaDatum(0);
   const zitra = prahaDatum(1);
+  // Runnery GitHubu mají IPv6, které k některým serverům (cnb.cz) nevede – IPv4 napřed
+  // a rychlé přepnutí rodiny adres, když jedna nereaguje.
+  dns.setDefaultResultOrder('ipv4first');
+  net.setDefaultAutoSelectFamily?.(true);
+  net.setDefaultAutoSelectFamilyAttemptTimeout?.(500);
+
   log(`Sběr cen, český čas: dnes ${dnes}, zítra ${zitra}`);
+  const kurz = kurzProBeh();
 
   let dnesOk = false;
-  try { await sberDne(dnes); dnesOk = true; }
+  try { await sberDne(dnes, { kurz }); dnesOk = true; }
   catch (e) { log(`  CHYBA ${e.message}`); }
 
   let zitraNove = false;
-  try { const r = await sberDne(zitra); zitraNove = !r.preskoceno; }
+  try { const r = await sberDne(zitra, { kurz }); zitraNove = !r.preskoceno; }
   catch (e) { log(`  zítřek zatím není: ${e.message}`); }
 
   const latest = await sestavLatest();

@@ -1,6 +1,6 @@
 # Kdy zapnout: kompletní přehled projektu (předávací dokument)
 
-> **Pro AI v novém chatu:** stav k **13. 12. 2026**, verze **v1.4.1** (`VERSION`), standard repozitářů **S2**. Repozitář je veřejný:
+> **Pro AI v novém chatu:** stav k **13. 12. 2026**, verze **v1.4.2** (`VERSION`), standard repozitářů **S2**. Repozitář je veřejný:
 > <https://github.com/MatejSev/kdy-zapnout>. Má stejnou strukturu a pravidla jako projekty fotbal-ai a akcni-kuchar
 > (`docs/REPO-STANDARD.md`). Kapitola 9 říká, jak navázat.
 
@@ -24,7 +24,7 @@
 
 ## 3. Architektura (podrobně `docs/ARCHITECTURE.md`)
 
-- `web.yml` (denně 12:40 a 16:10 UTC): `npm test` → `npm run sber` (OTE, záloha ENTSO-E, kurz ČNB, slunce
+- `web.yml` (denně 12:40 a 16:10 UTC): `npm test` → `npm run sber` (OTE, záloha ENTSO-E, kurz ČNB → ECB → Frankfurter → poslední známý, slunce
   Open-Meteo, kalendáře, Telegram) → commit `public/data` (`data: ceny …`) → build → GitHub Pages.
 - Každý commit → **Cloudflare Workers Builds**: `npm test && npm run build` → `wrangler deploy` (`wrangler.jsonc`).
 - **Worker** (`src/worker.js`): na `/data/latest.json` doplní chybějící dnešek a po 13. hodině zítřek přímo z OTE (nová adresa `/pw-data/chart-data/01`, odpověď nejdéle do 9 s)
@@ -67,7 +67,7 @@ docs/     README ARCHITECTURE DEVELOPMENT RUNBOOK NASTAVENI POSTUP PROJEKT REPO-
 src/      app.jsx main.jsx logika.js nastaveni.js tarify.js premium.js worker.js projekt-manager.js
           instalace.jsx pwa-hooky.js pwa.js upozorneni.jsx push.js webpush.js
 scripts/  sber.mjs zdroje.mjs telegram.mjs kontrola-roku.mjs adresa.mjs hlavicky.mjs verze.mjs vapid.mjs release.py healthcheck.py
-test/     test.mjs (130 testů) repo.mjs (pravidla repozitáře) e2e.mjs (Playwright přes wrangler dev)
+test/     test.mjs (137 testů) repo.mjs (pravidla repozitáře) e2e.mjs (Playwright přes wrangler dev)
 public/   data/ (ceny, latest.json, kalendáře) ikony manifest screenshot-mobil/pocitac.png sw.js og.png
 ```
 
@@ -82,6 +82,8 @@ public/   data/ (ceny, latest.json, kalendáře) ikony manifest screenshot-mobil
 
 - do 1. 12. 2026: vznik, GitHub Pages, přesun na Cloudflare Workers, Worker pro zítřejší ceny, nový vzhled,
   QR přenos nastavení, Telegram, GoatCounter.
+- **v1.4.2 (13. 12. 2026):** kurz EUR/CZK řetězcem ČNB → ECB → Frankfurter → poslední známý (≤ 14 dní), jednou
+  za běh, zdroj v `eurCzkSource`; IPv4 napřed (ČNB z GitHub Actions: `UND_ERR_CONNECT_TIMEOUT`).
 - **v1.4.1 (13. 12. 2026):** oprava sběru – OTE přesunulo data na `/pw-data/chart-data/01` (tři řady: množství,
   15min, 60min cena); časové limity všech stahování, Worker vrací `latest.json` nejpozději do 9 s.
 - **v1.4.0 (9. 12. 2026):** nejlevnější okno na míru (1–6 h, srovnání se startem hned), „hned teď by to bylo…“
@@ -97,7 +99,7 @@ public/   data/ (ceny, latest.json, kalendáře) ikony manifest screenshot-mobil
 
 ## 8. Otevřené úkoly a omezení
 
-- **Majitel:** nasadit v1.4.1 a hned ručně spustit „Ceny a web“ (`docs/POSTUP.md`); doporučeno `ENTSOE_TOKEN`
+- **Majitel:** nasadit v1.4.2 a hned ručně spustit „Ceny a web“ (`docs/POSTUP.md`); doporučeno `ENTSOE_TOKEN`
   jako záloha za OTE. Upozornění jsou zapnutá (d68d0c7). Dřívější: nasadit Projekt manager (`docs/POSTUP.md`), nastavit GitHub (Rulesets s výjimkou pro Actions, Dependabot,
   `NTFY_URL`), ověřit Cloudflare build (`NODE_VERSION=24`), náhled odkazu ve Facebook Sharing Debuggeru.
 - **Volitelně:** `ENTSOE_TOKEN` (záložní zdroj), Telegram kanál, přirážky dodavatelů, vlastní doména.

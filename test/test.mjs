@@ -11,7 +11,7 @@ import {
   toFinalPrices, optimize, backtest, actionFor, odpocet, cheapestWindow, oknoPopis,
   buildIcs, hoursLabel, dni, dayCharacter, tier, PROFILY, VYCHOZI_PROFIL,
 } from '../src/logika.js';
-import { naHodiny, prahaDatum, vyberDen, zpracujEntsoe, prazskaPulnocUtc, dalsiDen, stahniCeny, radaCen, zpracujOte, stahniOte, stahni, OTE_ADRESY } from '../scripts/zdroje.mjs';
+import { naHodiny, prahaDatum, vyberDen, zpracujEntsoe, prazskaPulnocUtc, dalsiDen, stahniCeny, radaCen, zpracujOte, stahniOte, stahni, OTE_ADRESY, ziskejKurz, zpracujEcb, posledniZnamyKurz, kurzDavaSmysl } from '../scripts/zdroje.mjs';
 import { buildFeedIcs, mesicniPrehled, csvHodiny, csvDny, srovnaniSFixem, zakodujNastaveni, dekodujNastaveni, vHodin, pocetSpotrebicu, SABLONY, novySpotrebic, doplnSpotrebice, prepniKonflikt, odeberSpotrebic } from '../src/logika.js';
 import { PREMIUM_REZIM, PLATBA_URL, DODAVATELE } from '../src/nastaveni.js';
 import { FUNKCE, jePremium } from '../src/premium.js';
@@ -745,6 +745,64 @@ t('Worker: rychlá odpověď OTE se do latest.json doplní', async () => {
   const v = await doplnSLimitem({ days: {} }, { limitMs: 1000, ted: new Date('2026-12-13T10:00:00Z'),
     ziskej: async () => ({ eur: [1], eurCzk: 25, pv: [0] }) });
   assert.ok(v.days['2026-12-13']);
+});
+
+
+console.log('\nkurz EUR/CZK (ČNB → ECB → Frankfurter → poslední známý):');
+const zdroj = (nazev, v) => [nazev, async () => { if (v instanceof Error) throw v; return v; }];
+const padne = (nazev) => zdroj(nazev, new Error(`${nazev}: UND_ERR_CONNECT_TIMEOUT`));
+t('ČNB funguje → ČNB', async () => {
+  const v = await ziskejKurz({ zdroje: [zdroj('ČNB', 24.3), zdroj('ECB', 24.4)] });
+  assert.deepStrictEqual([v.kurz, v.zdroj, v.chyby.length], [24.3, 'ČNB', 0]);
+});
+t('ČNB neodpovídá (12/2026) → ECB, pak Frankfurter', async () => {
+  const v = await ziskejKurz({ zdroje: [padne('ČNB'), zdroj('ECB', 24.31)] });
+  assert.deepStrictEqual([v.kurz, v.zdroj], [24.31, 'ECB']);
+  assert.match(v.chyby[0], /ČNB: UND_ERR_CONNECT_TIMEOUT/);
+  const w = await ziskejKurz({ zdroje: [padne('ČNB'), padne('ECB'), zdroj('Frankfurter', 24.32)] });
+  assert.strictEqual(w.zdroj, 'Frankfurter');
+});
+t('nesmyslný kurz se přeskočí', async () => {
+  const v = await ziskejKurz({ zdroje: [zdroj('ČNB', 0.041), zdroj('ECB', 24.3)] });
+  assert.strictEqual(v.zdroj, 'ECB');
+  assert.ok(!kurzDavaSmysl(NaN) && kurzDavaSmysl(25));
+});
+t('všechno spadne → poslední známý kurz (nejvýš 14 dní), jinak chyba', async () => {
+  const vse = [padne('ČNB'), padne('ECB'), padne('Frankfurter')];
+  const v = await ziskejKurz({ zdroje: vse, posledni: { kurz: 24.29, datum: '2026-12-11' }, dnes: '2026-12-13' });
+  assert.deepStrictEqual([v.kurz, v.zdroj], [24.29, 'poslední známý (2026-12-11)']);
+  await assert.rejects(ziskejKurz({ zdroje: vse, posledni: { kurz: 24.29, datum: '2026-11-01' }, dnes: '2026-12-13' }), /příliš starý/);
+  await assert.rejects(ziskejKurz({ zdroje: vse }), /kurz EUR\/CZK nedostupný.*ČNB.*ECB.*Frankfurter/);
+});
+t('poslední známý kurz z latest.json', () => {
+  assert.deepStrictEqual(posledniZnamyKurz({ '2026-12-10': { eurCzk: 24.2 }, '2026-12-11': { eurCzk: 24.29 }, '2026-12-12': {} }), { kurz: 24.29, datum: '2026-12-11' });
+  assert.strictEqual(posledniZnamyKurz({}), null);
+});
+t('sběr: kurz jednou za běh pro dnešek i zítřek, zdroj se uloží, výpadek ČNB sběr nezastaví', async () => {
+  const fs = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = fs.mkdtempSync(`${tmpdir()}/kz-`);
+  process.env.DATA_DIR = dir;
+  const { sberDne, kurzProBeh } = await import(`../scripts/sber.mjs?t=${Date.now()}`);
+  delete process.env.DATA_DIR;
+  let volani = 0;
+  const kurz = kurzProBeh({ nactiPosledni: async () => null,
+    ziskej: (o) => { volani++; return ziskejKurz({ ...o, zdroje: [padne('ČNB'), zdroj('ECB', 24.31)] }); } });
+  const ceny = async () => ({ zdroj: 'OTE', hodiny: Array.from({ length: 24 }, (_, hour) => ({ hour, eurMwh: 100 })) });
+  const slunce = async () => [];
+  const puvodni = console.log; console.log = () => {};
+  try {
+    await sberDne('2026-12-13', { ceny, kurz, slunce });
+    await sberDne('2026-12-14', { ceny, kurz, slunce });
+  } finally { console.log = puvodni; }
+  assert.strictEqual(volani, 1, 'kurz se má stahovat jednou');
+  const z = JSON.parse(fs.readFileSync(`${dir}/prices/2026-12-14.json`, 'utf8'));
+  assert.deepStrictEqual([z.eurCzk, z.eurCzkSource, z.source], [24.31, 'ECB', 'OTE']);
+});
+t('ECB XML', () => {
+  const xml = "<Cube time='2026-12-12'><Cube currency='USD' rate='1.05'/><Cube currency='CZK' rate='24.335'/></Cube>";
+  assert.strictEqual(zpracujEcb(xml), 24.335);
+  assert.throws(() => zpracujEcb('<Cube/>'), /ECB/);
 });
 
 console.log('\nčeština:');

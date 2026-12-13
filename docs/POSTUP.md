@@ -5,6 +5,23 @@ commit do `main` → Cloudflare přestaví a nasadí web; data sbírá `web.yml`
 
 ---
 
+# v1.4.2: Záložní kurz EUR/CZK (výpadek ČNB nezastaví sběr)
+
+1. **Nahrání na GitHub** (Git Bash):
+   ```bash
+   cd kdy-zapnout && git pull
+   git rm -r -q . && unzip -q -o ~/Downloads/kdy-zapnout-v1.4.2.zip -d /tmp/n && cp -a /tmp/n/kdy-zapnout/. .
+   git checkout HEAD -- public/data      # nech si nejnovější ceny z GitHubu
+   git add -A && git commit -m "release: v1.4.2" && git push
+   git tag -a v1.4.2 -m v1.4.2 && git push --follow-tags
+   ```
+2. **Spusť sběr ručně:** Actions → **Ceny a web** → **Run workflow**. Má být zelený; když ČNB zase neodpoví, u běhu
+   bude jen žluté varování „Kurz EUR/CZK ze zdroje ECB“ a v repozitáři commit `data: ceny 2026-12-…`.
+3. **Ověř:** v `public/data/prices/2026-12-13.json` je `eurCzk` a `eurCzkSource` (ČNB, ECB, Frankfurter nebo
+   „poslední známý“).
+
+---
+
 # v1.4.1: Oprava sběru cen z OTE
 
 1. **Nahrání na GitHub** (Git Bash):

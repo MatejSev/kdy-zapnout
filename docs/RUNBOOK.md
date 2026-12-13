@@ -28,6 +28,8 @@ Detail je v jobu **sestaveni → krok Sběr cen z OTE** (řádek `CHYBA …`).
 | `OTE pro … nevrátilo ceny` | běh přišel před zveřejněním (zítřek je kolem 13:00) nebo OTE má výpadek | nic, další běh / Worker to doplní |
 | `OTE neodpovědělo do 20 s` nebo `OTE: ECONNRESET` | OTE nedostupné z GitHubu | spustit ručně (Actions → Ceny a web → Run workflow); trvá-li to, nastavit záložní zdroj `ENTSOE_TOKEN` (NASTAVENI.md) |
 | `OTE vrátilo 403` / `404` u obou adres | OTE změnilo adresu nebo blokuje roboty | ověřit v prohlížeči `https://www.ote-cr.cz/cs/kratkodobe-trhy/elektrina/denni-trh/@@chart-data?report_date=DNES` (kam přesměruje) a upravit `OTE_ADRESY` v `scripts/zdroje.mjs`; mezitím `ENTSOE_TOKEN` |
+| `kurz EUR/CZK nedostupný: ČNB …; ECB …; Frankfurter …; poslední známý kurz … příliš starý` | všechny zdroje kurzu i záloha selhaly (víc než 14 dní) | ověřit `cnb.cz`, `ecb.europa.eu`, `api.frankfurter.dev`; spustit ručně |
+| žluté varování `Kurz EUR/CZK ze zdroje ECB` / `poslední známý` | ČNB z GitHubu nedostupná, použita záloha | nic, ceny se uložily; zdroj je v `prices/DATUM.json` → `eurCzkSource` |
 | `nečekaný počet hodin` | OTE změnilo formát | upravit `zpracujOte` / `radaCen` + test se skutečnou odpovědí |
 
 Web mezitím běží: Worker doplňuje dnešek a zítřek přímo z OTE (do 9 s, jinak vrátí uložená data).
