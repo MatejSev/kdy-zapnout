@@ -19,6 +19,19 @@ a pošle ntfy.
 | po 15. hodině chybí zítřejší ceny | OTE zveřejňuje pozdě, Worker je ještě nedostal | obvykle se srovná samo do hodiny; když trvá do večera, zkontroluj OTE web |
 | chybí bezpečnostní hlavičky | nasazení bez `dist/_headers` | `npm run build` musí vytvořit `dist/_headers` (scripts/hlavicky.mjs); znovu nasadit |
 
+## Sběr cen selhal (červený běh „Ceny a web“, job hlaseni)
+
+Detail je v jobu **sestaveni → krok Sběr cen z OTE** (řádek `CHYBA …`).
+
+| Hláška v kroku | Příčina | Postup |
+|---|---|---|
+| `OTE pro … nevrátilo ceny` | běh přišel před zveřejněním (zítřek je kolem 13:00) nebo OTE má výpadek | nic, další běh / Worker to doplní |
+| `OTE neodpovědělo do 20 s` nebo `OTE: ECONNRESET` | OTE nedostupné z GitHubu | spustit ručně (Actions → Ceny a web → Run workflow); trvá-li to, nastavit záložní zdroj `ENTSOE_TOKEN` (NASTAVENI.md) |
+| `OTE vrátilo 403` / `404` u obou adres | OTE změnilo adresu nebo blokuje roboty | ověřit v prohlížeči `https://www.ote-cr.cz/cs/kratkodobe-trhy/elektrina/denni-trh/@@chart-data?report_date=DNES` (kam přesměruje) a upravit `OTE_ADRESY` v `scripts/zdroje.mjs`; mezitím `ENTSOE_TOKEN` |
+| `nečekaný počet hodin` | OTE změnilo formát | upravit `zpracujOte` / `radaCen` + test se skutečnou odpovědí |
+
+Web mezitím běží: Worker doplňuje dnešek a zítřek přímo z OTE (do 9 s, jinak vrátí uložená data).
+
 ## Upozornění do telefonu (když jsou zapnutá, NASTAVENI.md C.7)
 
 | Co se děje | Příčina | Postup |

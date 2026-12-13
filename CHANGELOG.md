@@ -6,6 +6,20 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.4.1] - 2026-12-13
+
+### Opraveno
+- **Sběr cen z OTE selhával** (od 12. 12., poslední ceny z 11. 12.): OTE přesunulo data grafu na
+  `/pw-data/chart-data/01` a odpověď má nově tři řady (Množství, 15min cena, 60min cena). Sběr i Worker volají
+  rovnou novou adresu, stará zůstává jako záloha (`OTE_ADRESY`). Řada cen se vybírá výslovně (čtvrthodinová →
+  hodinová → s EUR) a nikdy se nevezme první řada naslepo – to je teď množství v MWh.
+- **`/data/latest.json` „vypršel čas“:** Worker čekal na OTE bez limitu. Teď má každý dotaz limit 6 s a celá odpověď
+  nejvýš 9 s (`doplnSLimitem`); když OTE nestihne, vrátí se uložená data a stahování doběhne na pozadí do mezipaměti.
+- Všechna stahování (OTE, ČNB, Open-Meteo, ENTSO-E) mají časový limit a srozumitelnou chybu („OTE neodpovědělo do 20 s“,
+  „OTE vrátilo 403“) místo obecného selhání.
+- 8 nových testů (130 celkem): zkrácená skutečná odpověď OTE z 13. 12., časové limity a pojistka, že Worker
+  exportuje jen funkce (jinak by Cloudflare nasazení odmítl).
+
 ## [1.4.0] - 2026-12-09
 
 ### Přidáno

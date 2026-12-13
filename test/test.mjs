@@ -11,7 +11,7 @@ import {
   toFinalPrices, optimize, backtest, actionFor, odpocet, cheapestWindow, oknoPopis,
   buildIcs, hoursLabel, dni, dayCharacter, tier, PROFILY, VYCHOZI_PROFIL,
 } from '../src/logika.js';
-import { naHodiny, prahaDatum, vyberDen, zpracujEntsoe, prazskaPulnocUtc, dalsiDen, stahniCeny } from '../scripts/zdroje.mjs';
+import { naHodiny, prahaDatum, vyberDen, zpracujEntsoe, prazskaPulnocUtc, dalsiDen, stahniCeny, radaCen, zpracujOte, stahniOte, stahni, OTE_ADRESY } from '../scripts/zdroje.mjs';
 import { buildFeedIcs, mesicniPrehled, csvHodiny, csvDny, srovnaniSFixem, zakodujNastaveni, dekodujNastaveni, vHodin, pocetSpotrebicu, SABLONY, novySpotrebic, doplnSpotrebice, prepniKonflikt, odeberSpotrebic } from '../src/logika.js';
 import { PREMIUM_REZIM, PLATBA_URL, DODAVATELE } from '../src/nastaveni.js';
 import { FUNKCE, jePremium } from '../src/premium.js';
@@ -22,7 +22,7 @@ import { planDne, blokyHodin, efektivniMarze, VYCHOZI_NASTAVENI, oknoOdTed, cena
 import { jeIos, nabidkaInstalace, skrytDo, textSdileni, pocetNaOdznak, klicNaBajty } from '../src/pwa.js';
 import { upozorneniProHodinu } from '../src/push.js';
 import { b64url, overOdber, novyVapid, vapidHlavicka, zasifruj, posliPush } from '../src/webpush.js';
-import { apiPush, rozesli, klicOdberu } from '../src/worker.js';
+import { apiPush, rozesli, klicOdberu, doplnSLimitem } from '../src/worker.js';
 import { createECDH, createDecipheriv, hkdfSync, createPublicKey, verify as overPodpis } from 'node:crypto';
 
 
@@ -684,6 +684,67 @@ t('Worker si přehled zítřka pamatuje u odběru a v 17:55 ho pošle', async ()
   await rozesli(env, { ted: new Date('2026-12-04T16:55:00Z'), latest: { days: { '2026-12-04': denPush, '2026-12-05': denPush } },
     ziskej: async () => null, posli: async (sub, zprava) => { poslane.push(zprava); return { ok: true }; } });
   assert.ok(poslane.some((z) => z.tag === 'zitra'), JSON.stringify(poslane));
+});
+
+
+console.log('\nOTE (adresa od 12/2026, tři řady, časové limity):');
+// zkrácená skutečná odpověď /pw-data/chart-data/01 z 13. 12. 2026 (96 čtvrthodin)
+const oteOdpoved = (n = 96) => ({ data: { dataLine: [
+  { title: 'Množství (MWh)', point: Array.from({ length: n }, (_, i) => ({ x: String(i + 1), y: 900 + i })) },
+  { title: '15min cena (EUR/MWh)', point: Array.from({ length: n }, (_, i) => ({ x: String(i + 1), y: 100 + Math.floor(i / 4) })) },
+  { title: '60min cena (EUR/MWh)', point: Array.from({ length: n }, (_, i) => ({ x: String(i + 1), y: 999 })) },
+] } });
+t('bere čtvrthodinovou cenu, nikdy množství (to je teď první řada)', () => {
+  assert.strictEqual(radaCen(oteOdpoved().data.dataLine).title, '15min cena (EUR/MWh)');
+  assert.strictEqual(radaCen([{ title: 'Množství (MWh)', point: [] }]), null);
+  assert.strictEqual(radaCen([{ title: 'Množství (MWh)' }, { title: '60min cena (EUR/MWh)' }]).title, '60min cena (EUR/MWh)');
+  const h = zpracujOte(oteOdpoved(), '2026-12-13');
+  assert.strictEqual(h.length, 24);
+  assert.deepStrictEqual([h[0].eurMwh, h[23].eurMwh], [100, 123]);
+});
+t('nová adresa OTE je první, stará jako záloha', () => {
+  assert.ok(OTE_ADRESY[0]('2026-12-13').includes('/pw-data/chart-data/01?language=cs&report_date=2026-12-13'));
+  assert.ok(OTE_ADRESY[1]('2026-12-13').includes('@@chart-data?report_date=2026-12-13'));
+});
+t('když nová adresa selže, zkusí starou', async () => {
+  const volano = [];
+  const fetchFn = async (url) => { volano.push(url); return url.includes('pw-data') ? new Response('x', { status: 503 }) : Response.json(oteOdpoved()); };
+  const h = await stahniOte('2026-12-13', { fetchFn });
+  assert.strictEqual(h.length, 24);
+  assert.strictEqual(volano.length, 2);
+});
+t('„ceny ještě nejsou“ se nezkouší dvakrát a chyba to řekne', async () => {
+  let n = 0;
+  const fetchFn = async () => { n++; return Response.json({ data: { dataLine: [{ title: 'Množství (MWh)', point: [] }] } }); };
+  await assert.rejects(stahniOte('2026-12-14', { fetchFn }), /nevrátilo ceny/);
+  assert.strictEqual(n, 1);
+});
+t('zaseknutý server: chyba po limitu, ne čekání donekonečna', async () => {
+  const visi = (url, { signal }) => new Promise((_, rej) => signal.addEventListener('abort', () => rej(signal.reason)));
+  const t0 = Date.now();
+  await assert.rejects(stahni('https://www.ote-cr.cz/x', { limitMs: 50, nazev: 'OTE', fetchFn: visi }), /OTE neodpovědělo do 0 s/);
+  assert.ok(Date.now() - t0 < 1000);
+});
+t('Worker: když OTE nestihne odpovědět, vrátí uložená data do limitu', async () => {
+  const latest = { updatedAt: 'x', days: {} };
+  let naPozadi;
+  const ctx = { waitUntil: (p) => { naPozadi = p; } };
+  const t0 = Date.now();
+  const v = await doplnSLimitem(latest, { ctx, limitMs: 50, ted: new Date('2026-12-13T10:00:00Z'),
+    ziskej: () => new Promise((r) => setTimeout(() => r({ eur: [1], eurCzk: 25, pv: [0] }), 300)) });
+  assert.strictEqual(v, latest);
+  assert.ok(Date.now() - t0 < 250, 'čekalo se na OTE');
+  assert.ok(naPozadi, 'stahování má doběhnout na pozadí (mezipaměť)');
+  await naPozadi;
+});
+t('Worker exportuje jen funkce (jinak Cloudflare odmítne nasazení)', async () => {
+  const m = await import('../src/worker.js');
+  for (const [k, v] of Object.entries(m)) assert.ok(typeof v === 'function' || (k === 'default' && typeof v === 'object'), `export ${k} není funkce`);
+});
+t('Worker: rychlá odpověď OTE se do latest.json doplní', async () => {
+  const v = await doplnSLimitem({ days: {} }, { limitMs: 1000, ted: new Date('2026-12-13T10:00:00Z'),
+    ziskej: async () => ({ eur: [1], eurCzk: 25, pv: [0] }) });
+  assert.ok(v.days['2026-12-13']);
 });
 
 console.log('\nčeština:');

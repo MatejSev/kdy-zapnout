@@ -5,6 +5,26 @@ commit do `main` → Cloudflare přestaví a nasadí web; data sbírá `web.yml`
 
 ---
 
+# v1.4.1: Oprava sběru cen z OTE
+
+1. **Nahrání na GitHub** (Git Bash):
+   ```bash
+   cd kdy-zapnout && git pull
+   git rm -r -q . && unzip -q -o ~/Downloads/kdy-zapnout-v1.4.1.zip -d /tmp/n && cp -a /tmp/n/kdy-zapnout/. .
+   git checkout HEAD -- public/data      # nech si nejnovější ceny z GitHubu
+   git add -A && git commit -m "release: v1.4.1" && git push
+   git tag -a v1.4.1 -m v1.4.1 && git push --follow-tags
+   ```
+2. **Hned spusť sběr ručně:** GitHub → **Actions** → **Ceny a web** → **Run workflow** (větev `main`). Za pár minut
+   má být zelený a v repozitáři commit `data: ceny 2026-12-…`. Kdyby byl zase červený, otevři krok **Sběr cen z OTE**
+   a pošli mi řádek s `CHYBA` (tabulka v `docs/RUNBOOK.md` → Sběr cen selhal).
+3. **Ověř Worker:** `https://kdyzapnout.tachynous.workers.dev/data/latest.json` se načte do pár sekund a v `days`
+   je dnešní datum. Projekt manager by měl při další kontrole hlásit `/data/latest.json` v pořádku.
+4. **Doporučeno (záloha, zdarma):** token `ENTSOE_TOKEN` podle `docs/NASTAVENI.md` – když OTE zase něco změní,
+   ceny se vezmou z ENTSO-E a web nezůstane na starých datech.
+
+---
+
 # v1.4.0: Okno na míru, „hned teď“, přehled zítřka
 
 1. **Nahrání na GitHub** (Git Bash):

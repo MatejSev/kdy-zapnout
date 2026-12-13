@@ -8,11 +8,53 @@
 // Open-Meteo: předpověď slunečního svitu pro odhad výroby panelů.
 // ───────────────────────────────────────────────────────────────
 
-const OTE = 'https://www.ote-cr.cz/cs/kratkodobe-trhy/elektrina/denni-trh/@@chart-data';
+// OTE v prosinci 2026 přesunulo data grafu na /pw-data/chart-data/01 (stará adresa jen přesměrovává).
+// Nová adresa je první, stará zůstává jako záloha, kdyby se přesměrování zase změnilo.
+export const OTE_ADRESY = [
+  (datum) => `https://www.ote-cr.cz/pw-data/chart-data/01?language=cs&report_date=${datum}`,
+  (datum) => `https://www.ote-cr.cz/cs/kratkodobe-trhy/elektrina/denni-trh/@@chart-data?report_date=${datum}`,
+];
 const CNB = 'https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/denni_kurz.txt';
 const METEO = 'https://api.open-meteo.com/v1/forecast';
 
-const HLAVICKY = { 'User-Agent': 'kdy-zapnout (sber cen pro planovac spotreby)', Accept: 'application/json,text/plain' };
+const HLAVICKY = {
+  'User-Agent': 'Mozilla/5.0 (compatible; kdy-zapnout/1.4; +https://kdyzapnout.tachynous.workers.dev/)',
+  Accept: 'application/json,text/plain,*/*',
+  'Accept-Language': 'cs,en;q=0.8',
+};
+
+/** Výchozí limit na jeden dotaz. Bez něj zaseknutý server drží sběr (i Worker) donekonečna. */
+export const LIMIT_MS = 20000;
+
+/**
+ * fetch s časovým limitem a srozumitelnou chybou. `fetchFn` jde podstrčit v testech.
+ */
+export async function stahni(url, { limitMs = LIMIT_MS, headers = HLAVICKY, nazev = new URL(url).hostname, fetchFn = fetch } = {}) {
+  let r;
+  try {
+    r = await fetchFn(url, { headers, redirect: 'follow', signal: AbortSignal.timeout(limitMs) });
+  } catch (e) {
+    if (e?.name === 'TimeoutError' || e?.name === 'AbortError') throw new Error(`${nazev} neodpovědělo do ${Math.round(limitMs / 1000)} s`, { cause: e });
+    throw new Error(`${nazev}: ${e?.cause?.code || e?.message || 'chyba spojení'}`, { cause: e });
+  }
+  if (!r.ok) throw new Error(`${nazev} vrátilo ${r.status}`);
+  return r;
+}
+
+/**
+ * Řada s cenami z odpovědi OTE. Od přechodu na čtvrthodiny posílá tři řady:
+ * „Množství (MWh)“, „15min cena (EUR/MWh)“ a „60min cena (EUR/MWh)“.
+ * Bere se čtvrthodinová (zprůměruje se na hodiny), pak hodinová, pak cokoli s EUR.
+ * Množství se nikdy nesmí vzít jako cena – proto žádné „vezmi první řadu“.
+ */
+export function radaCen(rady = []) {
+  const t = (l) => String(l?.title ?? '');
+  return rady.find((l) => /15\s*min/i.test(t(l)) && /EUR/i.test(t(l)))
+    ?? rady.find((l) => /60\s*min/i.test(t(l)) && /EUR/i.test(t(l)))
+    ?? rady.find((l) => /EUR/i.test(t(l)))
+    ?? rady.find((l) => /cena/i.test(t(l)))
+    ?? null;
+}
 
 /**
  * Datum v českém čase. GitHub běží v UTC, takže bez tohohle by se
@@ -43,13 +85,23 @@ export function naHodiny(body) {
   return hodiny;
 }
 
-export async function stahniOte(datum) {
-  const r = await fetch(`${OTE}?report_date=${datum}`, { headers: HLAVICKY });
-  if (!r.ok) throw new Error(`OTE vrátilo ${r.status}`);
-  const j = await r.json();
-  const rady = j?.data?.dataLine ?? [];
-  // hledáme podle názvu, ne podle pořadí, to se může změnit
-  const cena = rady.find((l) => /EUR/i.test(l.title ?? '')) ?? rady.find((l) => /cena/i.test(l.title ?? '')) ?? rady[0];
+export async function stahniOte(datum, { limitMs = LIMIT_MS, fetchFn = fetch } = {}) {
+  const chyby = [];
+  for (const adresa of OTE_ADRESY) {
+    try {
+      return zpracujOte(await (await stahni(adresa(datum), { limitMs, nazev: 'OTE', fetchFn })).json(), datum);
+    } catch (e) {
+      chyby.push(e.message);
+      // „ceny ještě nejsou“ je odpověď, ne porucha – druhá adresa by řekla totéž
+      if (/nevrátilo ceny/.test(e.message)) break;
+    }
+  }
+  throw new Error(chyby.join('; '));
+}
+
+/** Odpověď OTE (JSON grafu) → ceny po hodinách. */
+export function zpracujOte(j, datum) {
+  const cena = radaCen(j?.data?.dataLine);
   if (!cena?.point?.length) throw new Error(`OTE pro ${datum} nevrátilo ceny (možná ještě nejsou zveřejněné)`);
   const body = cena.point
     .map((p) => ({ idx: Number(p.x), eurMwh: Number(p.y) }))
@@ -58,9 +110,8 @@ export async function stahniOte(datum) {
   return naHodiny(body);
 }
 
-export async function stahniKurz() {
-  const r = await fetch(CNB, { headers: HLAVICKY });
-  if (!r.ok) throw new Error(`ČNB vrátilo ${r.status}`);
+export async function stahniKurz({ limitMs = LIMIT_MS } = {}) {
+  const r = await stahni(CNB, { nazev: 'ČNB', limitMs });
   const radek = (await r.text()).split('\n').find((l) => l.includes('|EUR|'));
   if (!radek) throw new Error('ČNB: nenašel jsem kurz eura');
   const sloupce = radek.split('|');
@@ -80,10 +131,9 @@ export function vyberDen(casy, hodnoty, datum) {
 }
 
 /** Výkon z 1 kWp panelů po hodinách (kW), s účinností systému. */
-export async function stahniSlunce(datum, lat = 49.8, lon = 15.5, ucinnost = 0.85) {
+export async function stahniSlunce(datum, lat = 49.8, lon = 15.5, ucinnost = 0.85, { limitMs = LIMIT_MS } = {}) {
   const url = `${METEO}?latitude=${lat}&longitude=${lon}&hourly=shortwave_radiation&forecast_days=3&past_days=1&timezone=Europe%2FPrague`;
-  const r = await fetch(url, { headers: HLAVICKY });
-  if (!r.ok) throw new Error(`Open-Meteo vrátilo ${r.status}`);
+  const r = await stahni(url, { nazev: 'Open-Meteo', limitMs });
   const j = await r.json();
   const wm2 = vyberDen(j?.hourly?.time ?? [], j?.hourly?.shortwave_radiation ?? [], datum);
   return wm2.map((w) => Math.max(0, Math.round(((w ?? 0) / 1000) * ucinnost * 100) / 100));
@@ -185,7 +235,9 @@ export async function stahniEntsoe(datum, token) {
   const f = (t) => new Date(t).toISOString().slice(0, 16).replace(/[-:T]/g, '');
   const url = `${ENTSOE}?securityToken=${encodeURIComponent(token)}&documentType=A44` +
     `&in_Domain=${CZ_ZONA}&out_Domain=${CZ_ZONA}&periodStart=${f(od)}&periodEnd=${f(doCasu)}`;
-  const r = await fetch(url, { headers: { 'User-Agent': HLAVICKY['User-Agent'] } });
+  let r;
+  try { r = await fetch(url, { headers: { 'User-Agent': HLAVICKY['User-Agent'] }, signal: AbortSignal.timeout(LIMIT_MS) }); }
+  catch (e) { throw new Error(`ENTSO-E: ${e?.name === 'TimeoutError' ? 'neodpovědělo včas' : e?.message}`, { cause: e }); }
   const text = await r.text();
   if (!r.ok && !/Acknowledgement/.test(text)) throw new Error(`ENTSO-E vrátilo ${r.status}`);
   return zpracujEntsoe(text, od, doCasu);

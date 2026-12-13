@@ -123,7 +123,7 @@ jobs:
     steps:
       - name: Hlášení, že sběr selhal
         run: |
-          echo "::error::Sběr cen z OTE selhal. Web běží dál se staršími daty. Detail je v kroku Sběr cen z OTE."
+          echo "::error::Sběr cen z OTE selhal. Web běží dál se staršími daty. Detail je v kroku Sběr cen z OTE (postup: docs/RUNBOOK.md → Sběr cen selhal)."
           exit 1
 
   # Po Novém roce připomene, že je potřeba aktualizovat ceny distribuce.

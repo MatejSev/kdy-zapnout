@@ -10,7 +10,7 @@
 //
 // Výsledek se ukládá do mezipaměti Cloudflaru, takže OTE dostane
 // nanejvýš pár dotazů denně, ne jeden za každou návštěvu.
-// Když cokoli selže, vrátí se prostě původní latest.json.
+// Když cokoli selže nebo OTE do 9 s neodpoví, vrátí se původní latest.json.
 //
 // Upozornění do telefonu (Web Push, volitelné – docs/POSTUP.md v1.3.0):
 //   POST /api/push/odber     uloží odběr a nastavení uživatele (KV ODBERY)
@@ -29,6 +29,8 @@ const CESTA = '/data/latest.json';
 const OK_TTL = 6 * 3600;  // stažené ceny se už nemění
 const CHYBA_TTL = 10 * 60; // ceny ještě nejsou → zkusit znovu za 10 min
 const OTE_OD_HODINY = 13; // OTE zveřejňuje zítřek kolem 13:00 českého času
+const LIMIT_DOTAZU_MS = 6000;   // jeden dotaz na OTE / ČNB / Open-Meteo
+const LIMIT_ODPOVEDI_MS = 9000; // nejdéle, co návštěvník čeká na latest.json (pak dostane uložená data)
 
 /** Hodina v českém čase (0–23). */
 export function prahaHodina(ted = new Date()) {
@@ -37,7 +39,11 @@ export function prahaHodina(ted = new Date()) {
 
 /** Stáhne jeden den ve stejném tvaru, jaký má latest.json. */
 export async function stahniDen(datum, z = {}) {
-  const { ote = stahniOte, kurz = stahniKurz, slunce = stahniSlunce } = z;
+  const {
+    ote = (d) => stahniOte(d, { limitMs: LIMIT_DOTAZU_MS }),
+    kurz = () => stahniKurz({ limitMs: LIMIT_DOTAZU_MS }),
+    slunce = (d) => stahniSlunce(d, undefined, undefined, undefined, { limitMs: LIMIT_DOTAZU_MS }),
+  } = z;
   const [hodiny, eurCzk, pv] = await Promise.all([ote(datum), kurz(), slunce(datum).catch(() => [])]);
   if (hodiny.length < 23 || hodiny.length > 25) throw new Error(`nečekaný počet hodin (${hodiny.length})`);
   return {
@@ -46,6 +52,18 @@ export async function stahniDen(datum, z = {}) {
     pv: hodiny.map((h) => Math.round((pv[h.hour] ?? 0) * 100) / 100),
     src: 'OTE',
   };
+}
+
+/**
+ * Doplnění, ale nejdéle `limitMs`: když OTE nestihne odpovědět, vrátí se uložená data
+ * a stahování doběhne na pozadí (výsledek se uloží do mezipaměti pro další návštěvu).
+ */
+export async function doplnSLimitem(latest, { ziskej, ctx, ted, limitMs = LIMIT_ODPOVEDI_MS } = {}) {
+  const prace = doplnLatest(latest, { ziskej, ted }).catch(() => latest);
+  ctx?.waitUntil?.(prace);
+  let casovac;
+  const limit = new Promise((resolve) => { casovac = setTimeout(() => resolve(latest), limitMs); });
+  try { return await Promise.race([prace, limit]); } finally { clearTimeout(casovac); }
 }
 
 /** Den z mezipaměti, nebo čerstvě z OTE. Vrací null, když ceny ještě nejsou. */
@@ -203,7 +221,7 @@ export default {
 
     try {
       const latest = await statika.clone().json();
-      const doplneno = await doplnLatest(latest, { ziskej: (d) => denSMezipameti(d, ctx) });
+      const doplneno = await doplnSLimitem(latest, { ziskej: (d) => denSMezipameti(d, ctx), ctx });
       if (doplneno === latest) return statika;
       return new Response(JSON.stringify(doplneno), {
         headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
