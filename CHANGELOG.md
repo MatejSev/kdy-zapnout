@@ -6,6 +6,24 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.5.0] - 2026-12-17
+
+### Přidáno
+- **Graf historie** má vyznačený nejlevnější a nejdražší den a jde po něm přejet prstem / myší (nebo projít šipkami,
+  Home/End): pod grafem se ukáže datum a průměrná cena dne. Čtečky obrazovky ho dostanou přes `aria-live`.
+- **Stav bez připojení** v horní liště („Bez připojení“ – stránka ukazuje naposledy stažené ceny).
+- **Návrat do aplikace:** po přepnutí zpět (telefon ji na pozadí uspí) se hned posune čas a odpočet; když jsou data
+  starší než 5 minut nebo se obnoví připojení, stáhnou se znovu.
+- **Plynulé přepnutí Dnes/Zítra** (View Transitions; jen kde to prohlížeč umí a bez přání méně pohybu).
+### Změněno
+- **Barva stavové lišty telefonu** odpovídá horní liště ve světlém i tmavém vzhledu (`theme-color` podle systému
+  a při ručním přepnutí), `color-scheme` pro nativní prvky.
+- **Přepínač vzhledu** ukazuje, kam přepne (v tmavém sluníčko, ve světlém měsíc), s krátkou animací a přesným popiskem.
+- **Hmatový pocit:** bez šedého bliknutí při klepnutí (iOS), tlačítka, štítky a navigace se při stisku jemně zmáčknou,
+  nadpisy se zalamují vyváženě (`text-wrap: balance`), odstavce bez osamocených slov (`pretty`), výběr textu v barvě webu.
+### Opraveno
+- Čas stažení v liště psal „dnes ve 22:22“ i u včerejšího večera – teď „včera ve 22:22“.
+
 ## [1.4.2] - 2026-12-13
 
 ### Opraveno

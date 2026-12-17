@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useId } from "react";
+import { flushSync } from "react-dom";
 import QRCode from "qrcode";
 import {
   DISTRIBUTORS, DEFAULT_NT_HOURS, OTE_MONTHLY,
@@ -126,14 +127,46 @@ function stahnoutIcs(plan, dateIso) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Hodiny, které se samy posouvají — kvůli odpočtu. */
+/**
+ * Hodiny, které se samy posouvají — kvůli odpočtu. Po návratu do aplikace
+ * (telefon ji na pozadí uspí) se posunou hned, ne až za půl minuty.
+ */
 function useNow(ms = 30000) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), ms);
-    return () => clearInterval(t);
+    const zpet = () => { if (document.visibilityState === "visible") setNow(new Date()); };
+    document.addEventListener("visibilitychange", zpet);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", zpet); };
   }, [ms]);
   return now;
+}
+
+/** Je zařízení připojené? (navigator.onLine + události online/offline) */
+function useOnline() {
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
+  useEffect(() => {
+    const zap = () => setOnline(true), vyp = () => setOnline(false);
+    window.addEventListener("online", zap); window.addEventListener("offline", vyp);
+    return () => { window.removeEventListener("online", zap); window.removeEventListener("offline", vyp); };
+  }, []);
+  return online;
+}
+
+/** Barva stavové lišty telefonu podle ručně zvoleného vzhledu (jinak rozhodnou media v index.html). */
+const BARVA_LISTY = { light: "#F2F5F9", dark: "#0B111E" };
+function useBarvaListy(motiv) {
+  useEffect(() => {
+    const meta = [...document.querySelectorAll('meta[name="theme-color"]')];
+    meta.forEach((m) => {
+      if (!m.dataset.media) m.dataset.media = m.getAttribute("media") ?? "";
+      if (motiv) { m.removeAttribute("media"); m.content = BARVA_LISTY[motiv]; }
+      else {
+        if (m.dataset.media) m.setAttribute("media", m.dataset.media);
+        m.content = m.dataset.media.includes("dark") ? BARVA_LISTY.dark : BARVA_LISTY.light;
+      }
+    });
+  }, [motiv]);
 }
 
 
@@ -150,8 +183,20 @@ export default function App() {
   const [editing, setEditing] = useState(null);
   const [showMethod, setShowMethod] = useState(false);
   const [motiv, setMotiv] = useState(() => store.get(KLIC_MOTIV)); // null = podle systému
+  // systémový vzhled (sleduje se, ať ikona přepínače sedí i po změně v telefonu)
+  const [systemTmavy, setSystemTmavy] = useState(() => Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches));
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return undefined;
+    const zmena = (e) => setSystemTmavy(e.matches);
+    mq.addEventListener("change", zmena);
+    return () => mq.removeEventListener("change", zmena);
+  }, []);
   const [importOdkaz, setImportOdkaz] = useState(null);             // nastavení z odkazu, čeká na potvrzení
   const now = useNow(30000);
+  const online = useOnline();
+  const [nacteno, setNacteno] = useState(0);   // kdy se naposledy povedlo stáhnout data (ms)
+  const [obnovit, setObnovit] = useState(0);   // ruční / automatické obnovení po návratu
   const refreshKey = Math.floor(now.getTime() / 1800000) + ":" + isoDay(0);
 
   // uložené nastavení
@@ -193,6 +238,7 @@ export default function App() {
     zavriImport();
   };
 
+  useBarvaListy(motiv);
   const prepniMotiv = () => {
     const tmavy = motiv ? motiv === "dark" : window.matchMedia?.("(prefers-color-scheme: dark)").matches;
     const novy = tmavy ? "light" : "dark";
@@ -226,6 +272,7 @@ export default function App() {
         if (!j?.days || !Object.keys(j.days).length) throw new Error("prázdná data");
         setData(j);
         setMode("ok");
+        setNacteno(Date.now());
       } catch {
         if (zruseno) return;
         setMode((m) => (m === "ok" ? "ok" : "error"));
@@ -233,7 +280,17 @@ export default function App() {
       }
     })();
     return () => { zruseno = true; };
-  }, [refreshKey, retry]);
+  }, [refreshKey, retry, obnovit]);
+
+  // Po návratu do aplikace nebo po obnovení připojení: když jsou data starší než 5 minut, stáhnout znovu.
+  useEffect(() => {
+    const zkus = () => {
+      if (document.visibilityState === "visible" && navigator.onLine !== false && Date.now() - nacteno > 5 * 60000) setObnovit((x) => x + 1);
+    };
+    document.addEventListener("visibilitychange", zkus);
+    window.addEventListener("online", zkus);
+    return () => { document.removeEventListener("visibilitychange", zkus); window.removeEventListener("online", zkus); };
+  }, [nacteno]);
 
   const dnesD = data?.days?.[isoDay(0)] ?? null;
   const zitraD = data?.days?.[isoDay(1)] ?? null;
@@ -297,7 +354,14 @@ export default function App() {
     zaznam(`pridan-${sablona}`);
   };
   const toggleConflict = (a, b) => { setApps(prepniKonflikt(appliances, a, b)); zaznam("zakaz-soubehu"); };
-  const nastavDen = (d) => { setDay(d); if (d === "tomorrow") zaznam("zitra"); };
+  // Přepnutí Dnes/Zítra s krátkým prolnutím (View Transitions), kde to prohlížeč umí a uživatel nechce méně pohybu.
+  const nastavDen = (d) => {
+    if (d === "tomorrow") zaznam("zitra");
+    if (d === day) return;
+    if (document.startViewTransition && !malyPohyb() && document.visibilityState === "visible") {
+      document.startViewTransition(() => flushSync(() => setDay(d)));
+    } else setDay(d);
+  };
 
   // Zkratky z ikony aplikace (manifest): ?den=zitra a #uspory, #ceny… – až když jsou data na stránce.
   const zkratka = useRef(false);
@@ -314,7 +378,8 @@ export default function App() {
   const obal = (obsah) => (
     <div className="app" data-theme={motiv ?? undefined}>
       <style>{CSS}</style>
-      <TopBar mode={mode} data={data} dnes={dnesD} now={now} aktivni={aktivni} onMotiv={prepniMotiv} />
+      <TopBar mode={mode} data={data} dnes={dnesD} now={now} aktivni={aktivni} onMotiv={prepniMotiv}
+        tmavy={motiv ? motiv === "dark" : systemTmavy} online={online} />
       {importOdkaz && <ImportBanner stav={importOdkaz} onPrijmi={prijmiImport} onZavri={zavriImport} />}
       {novaVerze && !verzeZavrena && <NovaVerzeProuzek verze={novaVerze} onZavri={() => setVerzeZavrena(true)} />}
       {data && !importOdkaz && !(novaVerze && !verzeZavrena) && <InstalaceProuzek instalace={instalace} zaznam={zaznam} />}
@@ -519,19 +584,24 @@ const Ikona = ({ d }) => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 
-function TopBar({ mode, data, dnes, now, aktivni, onMotiv }) {
+function TopBar({ mode, data, dnes, now, aktivni, onMotiv, tmavy, online }) {
   const zdroj = dnes?.src === "ENTSO-E" ? "ENTSO-E (záloha)" : "OTE";
   let stav;
-  if (mode === "loading") stav = <span className="live liveLoad" title="Načítám ceny" aria-label="Načítám ceny"><i className="dot" />Načítám ceny</span>;
+  if (!online && data) stav = <span className="live liveDemo" title="Bez připojení, ukazuji naposledy stažené ceny" aria-label="Bez připojení, ukazuji naposledy stažené ceny"><i className="dot" />Bez připojení</span>;
+  else if (mode === "loading") stav = <span className="live liveLoad" title="Načítám ceny" aria-label="Načítám ceny"><i className="dot" />Načítám ceny</span>;
   else if (!data) stav = <span className="live liveDemo" title="Ceny nedostupné" aria-label="Ceny nedostupné"><i className="dot" />Ceny nedostupné</span>;
   else if (!dnes) stav = <span className="live liveDemo" title="Dnešní ceny zatím chybí" aria-label="Dnešní ceny zatím chybí"><i className="dot" />Dnešní ceny zatím chybí</span>;
   else if (!data.updatedAt) stav = <span className="live liveOn" title={`Ceny z ${zdroj}`} aria-label={`Ceny z ${zdroj}`}><i className="dot" />{zdroj}</span>;
   else {
     const t = new Date(data.updatedAt);
     const min = Math.round((now - t) / 60000);
-    const kdy = min < 60 ? `před ${Math.max(1, min)} min` : min < 60 * 24
-      ? `dnes ${vHodin(t.getHours())} ${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}`
-      : `${t.getDate()}. ${t.getMonth() + 1}.`;
+    const den = (d) => d.toDateString();
+    const vcera = new Date(now); vcera.setDate(vcera.getDate() - 1);
+    const cas = `${vHodin(t.getHours())} ${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}`;
+    const kdy = min < 60 ? `před ${Math.max(1, min)} min`
+      : den(t) === den(now) ? `dnes ${cas}`
+        : den(t) === den(vcera) ? `včera ${cas}`
+          : `${t.getDate()}. ${t.getMonth() + 1}.`;
     // krátký text do lišty, celá věta v popisku pro najetí myší a čtečky
     stav = (
       <span className="live liveOn" title={`Ceny z ${zdroj}, staženo ${kdy}. Stahují se automaticky každý den.`}
@@ -559,9 +629,14 @@ function TopBar({ mode, data, dnes, now, aktivni, onMotiv }) {
         </nav>
         <div className="topEnd">
           {stav}
-          <button className="motiv" onClick={onMotiv} aria-label="Přepnout světlý nebo tmavý vzhled" title="Světlý nebo tmavý vzhled">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+          <button className="motiv" onClick={onMotiv} aria-label={tmavy ? "Přepnout na světlý vzhled" : "Přepnout na tmavý vzhled"}
+            title={tmavy ? "Světlý vzhled" : "Tmavý vzhled"}>
+            {/* ikona ukazuje, kam se přepne: v tmavém sluníčko, ve světlém měsíc */}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+              strokeLinecap="round" aria-hidden="true" key={tmavy ? "slunce" : "mesic"} className="motivIk">
+              {tmavy
+                ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>
+                : <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />}
             </svg>
           </button>
         </div>
@@ -1567,6 +1642,46 @@ function KalendarOdber({ profil }) {
 }
 
 // ═══ Historie a export (premium) ═══════════════════════════════
+/**
+ * Graf průměrné ceny po dnech: vyznačený nejlevnější a nejdražší den a po
+ * přejetí prstem / myší (nebo šipkami) datum a cena vybraného dne.
+ */
+function Spark({ body, cesta, W, H, pozice, iMin, iMax }) {
+  const [bod, setBod] = useState(null);
+  const ref = useRef(null);
+  const vyber = (e) => {
+    const r = ref.current.getBoundingClientRect();
+    const i = Math.round(((e.clientX - r.left) / r.width) * (body.length - 1));
+    setBod(Math.max(0, Math.min(body.length - 1, i)));
+  };
+  const klavesa = (e) => {
+    const krok = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity }[e.key];
+    if (krok == null) return;
+    e.preventDefault();
+    setBod((b) => Math.max(0, Math.min(body.length - 1, (b ?? body.length - 1) + krok)));
+  };
+  const popis = (i) => `${czDate(body[i].date)}: ${fmt(body[i].v)}\u00a0Kč za kWh`;
+  return (
+    <div className="sparkBox">
+      <div className="sparkPlocha" ref={ref} tabIndex={0} role="group"
+        aria-label="Vývoj průměrné ceny po dnech. Šipkami vlevo a vpravo projdeš jednotlivé dny."
+        onPointerMove={vyber} onPointerDown={vyber} onPointerLeave={(e) => e.pointerType === "mouse" && setBod(null)}
+        onKeyDown={klavesa} onBlur={() => setBod(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="spark" aria-hidden="true">
+          <path d={cesta} fill="none" stroke="var(--save)" strokeWidth="2.2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <i className="sparkBod sparkMin" style={pozice(iMin)} title={`Nejlevněji ${popis(iMin)}`} />
+        <i className="sparkBod sparkMax" style={pozice(iMax)} title={`Nejdráž ${popis(iMax)}`} />
+        {bod != null && <><i className="sparkLinka" style={{ left: pozice(bod).left }} /><i className="sparkBod sparkVyber" style={pozice(bod)} /></>}
+      </div>
+      <p className="sparkPopis" aria-live="polite">
+        {bod != null ? popis(bod)
+          : <><span className="sparkLeg sparkMin" /> nejlevněji {czDate(body[iMin].date)} · <span className="sparkLeg sparkMax" /> nejdráž {czDate(body[iMax].date)}</>}
+      </p>
+    </div>
+  );
+}
+
 function Historie({ bt, historie, cfgEff, todayPrices, tomorrowPrices }) {
   const cenyDnu = useMemo(() => Object.fromEntries(historie.map((d) => {
     const p = toFinalPrices(d.eur, { ...cfgEff, eurCzk: d.eurCzk });
@@ -1593,23 +1708,25 @@ function Historie({ bt, historie, cfgEff, todayPrices, tomorrowPrices }) {
     );
   }
 
-  const body = bt.days.map((d) => cenyDnu[d.date]).filter(Number.isFinite);
-  const min = Math.min(...body), max = Math.max(...body);
+  const body = bt.days.map((d) => ({ date: d.date, v: cenyDnu[d.date] })).filter((b) => Number.isFinite(b.v));
+  const hodnoty = body.map((b) => b.v);
+  const min = Math.min(...hodnoty), max = Math.max(...hodnoty);
+  const iMin = hodnoty.indexOf(min), iMax = hodnoty.indexOf(max);
   const W = 600, H = 90;
   const x = (i) => (i / Math.max(1, body.length - 1)) * W;
   const y = (v) => H - 8 - ((v - min) / Math.max(0.01, max - min)) * (H - 16);
-  const cesta = body.map((v, i) => `${i ? "L" : "M"} ${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+  const cesta = body.map((b, i) => `${i ? "L" : "M"} ${x(i).toFixed(1)} ${y(b.v).toFixed(1)}`).join(" ");
+  // body nad grafem v procentech (SVG se natahuje, kolečka by se v něm deformovala)
+  const pozice = (i) => ({ left: `${(x(i) / W) * 100}%`, top: `${(y(body[i].v) / H) * 100}%` });
 
   return (
     <section className="sec">
       <h2 className="secHead">Historie a měsíční přehled</h2>
       <p className="secSub">
         Průměrná cena za kWh po jednotlivých dnech. Od {czDate(bt.from)} do {czDate(bt.to)} vyšel
-        nejlevnější den na {fmt(min)} Kč a nejdražší na {fmt(max)} Kč.
+        nejlevnější den na {fmt(min)} Kč a nejdražší na {fmt(max)} Kč.
       </p>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="spark" role="img" aria-label="Vývoj průměrné ceny po dnech">
-        <path d={cesta} fill="none" stroke="var(--save)" strokeWidth="2.2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      </svg>
+      <Spark body={body} cesta={cesta} W={W} H={H} pozice={pozice} iMin={iMin} iMax={iMax} />
 
       <div className="tblWrap">
         <table className="tbl">
@@ -1736,7 +1853,15 @@ const CSS = `
 body{margin:0;background:#F2F5F9}
 .app{background:var(--page);color:var(--ink);font-family:var(--body);font-size:15.5px;line-height:1.55;min-height:100vh;
   -webkit-font-smoothing:antialiased;padding-bottom:40px}
-h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:-0.02em;margin:0;line-height:1.2}
+h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:-0.02em;margin:0;line-height:1.2;text-wrap:balance}
+.app p,.app li{text-wrap:pretty}
+.app{-webkit-tap-highlight-color:transparent}
+.app ::selection{background:color-mix(in srgb,var(--save) 28%,transparent)}
+.app :is(.chip,.motiv,.tn,.bn){transition:border-color .15s,background .15s,color .15s,transform .1s}
+.app :is(.btn,.chip,.motiv,.tn,.bn):active{transform:scale(.97)}
+.motivIk{animation:motivOtoc .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes motivOtoc{from{transform:rotate(-40deg) scale(.6);opacity:0}to{transform:none;opacity:1}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
 p{margin:0}
 button{font-family:var(--body);font-size:inherit;color:inherit}
 a{color:inherit}
@@ -1986,7 +2111,17 @@ input:focus,select:focus{border-color:var(--save);outline:none}
 .rozbal.otevreno>*{visibility:visible;transition-delay:0s}
 
 /* historie */
-.spark{width:100%;height:90px;margin-top:14px;display:block}
+.spark{width:100%;height:90px;display:block}
+.sparkBox{margin-top:14px}
+.sparkPlocha{position:relative;touch-action:pan-y;cursor:crosshair;border-radius:8px;outline-offset:6px}
+.sparkBod{position:absolute;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:auto;
+  box-shadow:0 0 0 2px var(--page)}
+.sparkMin{background:var(--save)}
+.sparkMax{background:var(--peak)}
+.sparkVyber{background:var(--ink);width:11px;height:11px;pointer-events:none}
+.sparkLinka{position:absolute;top:0;bottom:0;width:1px;background:var(--line);pointer-events:none}
+.sparkPopis{font-size:13.5px;color:var(--dim);margin-top:8px;min-height:1.55em;font-variant-numeric:tabular-nums}
+.sparkLeg{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:1px}
 .tblWrap{overflow-x:auto;margin-top:14px}
 .tbl{width:100%;border-collapse:collapse;font-size:14.5px}
 .tbl th{text-align:left;font-weight:600;color:var(--dim);font-size:13px;padding:8px 10px;border-bottom:1px solid var(--line)}

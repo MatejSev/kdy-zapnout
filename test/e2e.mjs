@@ -70,7 +70,7 @@ for (const [nazev, nastaveni] of zarizeni) {
     check(sirka <= 1, `${p} nepřetéká do šířky (${sirka} px)`);
 
     const pred = await page.evaluate(() => document.querySelector('.app')?.dataset.theme || '');
-    await page.getByRole('button', { name: 'Přepnout světlý nebo tmavý vzhled' }).click();
+    await page.locator('.motiv').click();
     const po = await page.evaluate(() => document.querySelector('.app')?.dataset.theme || '');
     check(pred !== po, `${p} přepnutí vzhledu`);
 
@@ -84,6 +84,24 @@ for (const [nazev, nastaveni] of zarizeni) {
       check(await page.locator('.pwaNavod').isVisible(), `${p} návod pro iPhone`);
       await page.getByRole('button', { name: 'Teď ne' }).click();
       check(await prouzek.count() === 0, `${p} nabídka po zavření zmizí`);
+
+      // detaily: barva stavové lišty podle vzhledu, ikona přepínače, graf historie z klávesnice, stav bez připojení
+      const lista = () => page.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content));
+      for (let k = 0; k < 2; k++) {
+        await page.locator('.motiv').click();
+        const tmavy = await page.evaluate(() => document.querySelector('.app')?.dataset.theme === 'dark');
+        check((await lista()).every((c) => c === (tmavy ? '#0B111E' : '#F2F5F9')), `${p} stavová lišta podle vzhledu (${tmavy ? 'tmavý' : 'světlý'})`);
+        check((await page.locator('.motiv').getAttribute('aria-label')).includes(tmavy ? 'světlý' : 'tmavý'), `${p} přepínač nabízí opačný vzhled`);
+      }
+      const graf = page.locator('.sparkPlocha');
+      if (await graf.count()) {
+        await graf.focus(); await page.keyboard.press('End');
+        check(/Kč za kWh/.test(await page.locator('.sparkPopis').innerText()), `${p} graf historie ukáže den z klávesnice`);
+      }
+      await page.context().setOffline(true);
+      await page.waitForTimeout(200);
+      check(/Bez připojení/.test(await page.locator('.live').innerText()), `${p} stav bez připojení`);
+      await page.context().setOffline(false);
     }
 
     check(konzole.length === 0, `${p} bez chyb v konzoli${konzole.length ? `: ${konzole.slice(0, 3).map((t) => t.slice(0, 200)).join(' | ')}` : ''}`);

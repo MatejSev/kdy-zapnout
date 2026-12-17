@@ -5,6 +5,22 @@ commit do `main` → Cloudflare přestaví a nasadí web; data sbírá `web.yml`
 
 ---
 
+# v1.5.0: Detaily (stavová lišta, graf historie, offline, návrat do aplikace)
+
+1. **Nahrání na GitHub** (Git Bash):
+   ```bash
+   cd kdy-zapnout && git pull
+   git rm -r -q . && unzip -q -o ~/Downloads/kdy-zapnout-v1.5.0.zip -d /tmp/n && cp -a /tmp/n/kdy-zapnout/. .
+   git checkout HEAD -- public/data      # nech si nejnovější ceny z GitHubu
+   git add -A && git commit -m "release: v1.5.0" && git push
+   git tag -a v1.5.0 -m v1.5.0 && git push --follow-tags
+   ```
+2. **Ověř v telefonu:** stavová lišta (hodiny, baterie) má ve světlém vzhledu světlé pozadí jako stránka;
+   přepínač vzhledu v tmavém ukazuje sluníčko; v Úsporách jde po grafu historie přejet prstem.
+   Nic nastavovat nemusíš.
+
+---
+
 # v1.4.2: Záložní kurz EUR/CZK (výpadek ČNB nezastaví sběr)
 
 1. **Nahrání na GitHub** (Git Bash):
