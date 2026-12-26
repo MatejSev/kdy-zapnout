@@ -1,0 +1,129 @@
+{
+ "date": "2026-12-27",
+ "collectedAt": "2026-12-26T17:49:51.238Z",
+ "eurCzk": 24.47,
+ "eurCzkSource": "ČNB",
+ "source": "OTE",
+ "hours": [
+  {
+   "hour": 0,
+   "eurMwh": 60.86,
+   "radiation": 0
+  },
+  {
+   "hour": 1,
+   "eurMwh": 65.5,
+   "radiation": 0
+  },
+  {
+   "hour": 2,
+   "eurMwh": 45.91,
+   "radiation": 0
+  },
+  {
+   "hour": 3,
+   "eurMwh": 70.01,
+   "radiation": 0
+  },
+  {
+   "hour": 4,
+   "eurMwh": 63.72,
+   "radiation": 0
+  },
+  {
+   "hour": 5,
+   "eurMwh": 34.01,
+   "radiation": 0
+  },
+  {
+   "hour": 6,
+   "eurMwh": 57.89,
+   "radiation": 0
+  },
+  {
+   "hour": 7,
+   "eurMwh": 45.37,
+   "radiation": 0
+  },
+  {
+   "hour": 8,
+   "eurMwh": 55.76,
+   "radiation": 0
+  },
+  {
+   "hour": 9,
+   "eurMwh": 60.05,
+   "radiation": 0.01
+  },
+  {
+   "hour": 10,
+   "eurMwh": 55.51,
+   "radiation": 0.04
+  },
+  {
+   "hour": 11,
+   "eurMwh": 66.36,
+   "radiation": 0.05
+  },
+  {
+   "hour": 12,
+   "eurMwh": 70.37,
+   "radiation": 0.05
+  },
+  {
+   "hour": 13,
+   "eurMwh": 65.33,
+   "radiation": 0.06
+  },
+  {
+   "hour": 14,
+   "eurMwh": 70.7,
+   "radiation": 0.05
+  },
+  {
+   "hour": 15,
+   "eurMwh": 91.27,
+   "radiation": 0.03
+  },
+  {
+   "hour": 16,
+   "eurMwh": 99.9,
+   "radiation": 0.01
+  },
+  {
+   "hour": 17,
+   "eurMwh": 94.24,
+   "radiation": 0
+  },
+  {
+   "hour": 18,
+   "eurMwh": 85.71,
+   "radiation": 0
+  },
+  {
+   "hour": 19,
+   "eurMwh": 86.54,
+   "radiation": 0
+  },
+  {
+   "hour": 20,
+   "eurMwh": 65.32,
+   "radiation": 0
+  },
+  {
+   "hour": 21,
+   "eurMwh": 30.76,
+   "radiation": 0
+  },
+  {
+   "hour": 22,
+   "eurMwh": 29.03,
+   "radiation": 0
+  },
+  {
+   "hour": 23,
+   "eurMwh": 56.13,
+   "radiation": 0
+  }
+ ]
+}
