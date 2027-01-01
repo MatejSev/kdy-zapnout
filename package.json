@@ -20,8 +20,8 @@
     "kontrola": "node scripts/kontrola-roku.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
-    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/manrope": "^5.3.2",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
@@ -33,10 +33,10 @@
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
-    "globals": "^17.15.0",
-    "playwright": "^1.65.2",
+    "globals": "^17.15.1",
+    "playwright": "^1.66.1",
     "vite": "^8.4.1",
-    "wrangler": "^4.170.0",
+    "wrangler": "^4.177.0",
     "yaml": "^2.9.1"
   },
   "overrides": {
