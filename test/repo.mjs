@@ -146,5 +146,14 @@ t('závislosti jen z npm registru se zámkem', () => {
   assert.deepStrictEqual(cizi.map(([k]) => k), []);
 });
 
+t('web.yml: sběr i kontrola běží nad aktuálním main a uložení dat přežije souběžný commit', () => {
+  const w = cti('.github/workflows/web.yml');
+  const checkouty = [...w.matchAll(/uses: actions\/checkout@[^\n]+\n\s+with:\n((?:\s+[^\n]+\n){1,4})/g)].map((m) => m[1]);
+  assert.ok(checkouty.length >= 2 && checkouty.every((c) => /ref: main/.test(c)),
+    'checkout v web.yml potřebuje ref: main (jinak Re-run starého běhu pracuje se starým kódem)');
+  assert.match(w, /git pull --rebase --autostash -X theirs origin main/, 'uložení dat: při konfliktu vyhrává nasbíraná verze');
+  assert.match(w, /for pokus in 1 2 3/, 'uložení dat: opakované pokusy');
+});
+
 console.log(`\n${ok} kontrol prošlo${chyby ? `, ${chyby} selhalo` : ''}`);
 process.exit(chyby ? 1 : 0);

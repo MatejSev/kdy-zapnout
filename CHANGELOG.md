@@ -6,6 +6,17 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.5.2] - 2027-01-02
+
+### Opraveno
+- **„Re-run“ workflow Ceny a web selhával** (2. 1. 2027): GitHub znovu spouští běh nad původním commitem, takže
+  kontrola běžela nad v1.5.0 (ceny 2026) a sběr nad starými daty. Při ukládání pak došlo ke konfliktu v
+  `public/data/kalendar/*.ics` s mezitím uloženými daty. Checkout v `web.yml` teď vždy bere aktuální `main`
+  (`ref: main`) – Re-run i opožděný plánovaný běh pracují s aktuální verzí.
+- **Uložení dat přežije souběžný commit:** při konfliktu v generovaných datech vyhrává právě nasbíraná verze
+  (`git pull --rebase --autostash -X theirs`), tři pokusy s krátkou pauzou, srozumitelná chyba až po třetím.
+- Pravidlo v `test/repo.mjs` hlídá `ref: main` i odolné ukládání.
+
 ## [1.5.1] - 2027-01-01
 
 ### Opraveno

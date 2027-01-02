@@ -5,6 +5,22 @@ commit do `main` → Cloudflare přestaví a nasadí web; data sbírá `web.yml`
 
 ---
 
+# v1.5.2: Odolný workflow Ceny a web (Re-run, souběžné běhy)
+
+1. **Nahrání na GitHub** (Git Bash):
+   ```bash
+   cd kdy-zapnout && git pull
+   git rm -r -q . && unzip -q -o ~/Downloads/kdy-zapnout-v1.5.2.zip -d /tmp/n && cp -a /tmp/n/kdy-zapnout/. .
+   git checkout HEAD -- public/data      # nech si nejnovější ceny z GitHubu
+   git add -A && git commit -m "release: v1.5.2" && git push
+   git tag -a v1.5.2 -m v1.5.2 && git push --follow-tags
+   ```
+2. **Neopakuj starý červený běh** (ten z 2. 1. je nad v1.5.0 a selže vždy). Místo toho Actions → **Ceny a web**
+   → **Run workflow** (větev `main`). Má být celý zelený včetně **kontrola-cen**.
+3. Od této verze už i **Re-run** pracuje s aktuálním kódem, takže příště klidně můžeš použít i ten.
+
+---
+
 # v1.5.1: Ceny distribuce 2027
 
 1. **Nahrání na GitHub** (Git Bash):

@@ -1,6 +1,6 @@
 # Kdy zapnout: kompletní přehled projektu (předávací dokument)
 
-> **Pro AI v novém chatu:** stav k **1. 1. 2027**, verze **v1.5.1** (`VERSION`), standard repozitářů **S2**. Repozitář je veřejný:
+> **Pro AI v novém chatu:** stav k **2. 1. 2027**, verze **v1.5.2** (`VERSION`), standard repozitářů **S2**. Repozitář je veřejný:
 > <https://github.com/MatejSev/kdy-zapnout>. Má stejnou strukturu a pravidla jako projekty fotbal-ai a akcni-kuchar
 > (`docs/REPO-STANDARD.md`). Kapitola 9 říká, jak navázat.
 
@@ -82,6 +82,8 @@ public/   data/ (ceny, latest.json, kalendáře) ikony manifest screenshot-mobil
 
 - do 1. 12. 2026: vznik, GitHub Pages, přesun na Cloudflare Workers, Worker pro zítřejší ceny, nový vzhled,
   QR přenos nastavení, Telegram, GoatCounter.
+- **v1.5.2 (2. 1. 2027):** `web.yml` – checkout `ref: main` (Re-run starého běhu pracoval se starým kódem),
+  ukládání dat s `-X theirs` a třemi pokusy; pravidlo v `test/repo.mjs`.
 - **v1.5.1 (1. 1. 2027):** ceny distribuce 2027 podle cenových výměrů ERÚ č. 12/2026 a 11/2026 (systémové služby
   121,44 Kč/MWh, nesíťová infrastruktura 14,88 Kč/měsíc), kontrolní test čísel, RUNBOOK E.
 - **v1.5.0 (17. 12. 2026):** detaily: stavová lišta podle vzhledu, ikona přepínače, interaktivní graf historie
@@ -104,7 +106,7 @@ public/   data/ (ceny, latest.json, kalendáře) ikony manifest screenshot-mobil
 
 ## 8. Otevřené úkoly a omezení
 
-- **Majitel:** nasadit v1.5.1 (`docs/POSTUP.md`, ceny distribuce 2027); doporučeno `ENTSOE_TOKEN`; další aktualizace cen distribuce v lednu 2028 (RUNBOOK E).
+- **Majitel:** nasadit v1.5.2 (`docs/POSTUP.md`) a pustit Run workflow (ne Re-run starého běhu); doporučeno `ENTSOE_TOKEN`; další aktualizace cen distribuce v lednu 2028 (RUNBOOK E).
 - **Dřívější (pokud ještě není):** Upozornění jsou zapnutá (d68d0c7). Nasadit Projekt manager (`docs/POSTUP.md`), nastavit GitHub (Rulesets s výjimkou pro Actions, Dependabot,
   `NTFY_URL`), ověřit Cloudflare build (`NODE_VERSION=24`), náhled odkazu ve Facebook Sharing Debuggeru.
 - **Volitelně:** `ENTSOE_TOKEN` (záložní zdroj), Telegram kanál, přirážky dodavatelů, vlastní doména.

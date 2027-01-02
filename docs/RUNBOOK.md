@@ -56,6 +56,7 @@ GitHub posílá e-mail, když automatizace selže. V záložce **Actions** klikn
 | **Sběr cen z OTE** | OTE neodpovídá nebo ceny ještě nejsou zveřejněné | Jednorázově nevadí, druhý pokus je večer. Když to trvá déle než den, pošli mi text. Záložní zdroj (C.1) tomu předejde. |
 | **Uložení nasbíraných dat** | Chybí oprávnění | Zkontroluj krok 6 v části B |
 | **Jsou ceny distribuce pro letošní rok?** | Je nový rok | Část E |
+| **Uložení nasbíraných dat** – `CONFLICT` / `could not apply` | souběžný běh uložil data dřív (do v1.5.1) | od v1.5.2 se řeší samo (3 pokusy); jinak Run workflow znovu |
 
 ## E. Jednou ročně: ceny distribuce
 **15 minut, v lednu**
