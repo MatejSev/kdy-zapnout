@@ -1,6 +1,6 @@
 # Kdy zapnout: kompletní přehled projektu (předávací dokument)
 
-> **Pro AI v novém chatu:** stav k **13. 12. 2026**, verze **v1.5.0** (`VERSION`), standard repozitářů **S2**. Repozitář je veřejný:
+> **Pro AI v novém chatu:** stav k **1. 1. 2027**, verze **v1.5.1** (`VERSION`), standard repozitářů **S2**. Repozitář je veřejný:
 > <https://github.com/MatejSev/kdy-zapnout>. Má stejnou strukturu a pravidla jako projekty fotbal-ai a akcni-kuchar
 > (`docs/REPO-STANDARD.md`). Kapitola 9 říká, jak navázat.
 
@@ -67,7 +67,7 @@ docs/     README ARCHITECTURE DEVELOPMENT RUNBOOK NASTAVENI POSTUP PROJEKT REPO-
 src/      app.jsx main.jsx logika.js nastaveni.js tarify.js premium.js worker.js projekt-manager.js
           instalace.jsx pwa-hooky.js pwa.js upozorneni.jsx push.js webpush.js
 scripts/  sber.mjs zdroje.mjs telegram.mjs kontrola-roku.mjs adresa.mjs hlavicky.mjs verze.mjs vapid.mjs release.py healthcheck.py
-test/     test.mjs (137 testů) repo.mjs (pravidla repozitáře) e2e.mjs (Playwright přes wrangler dev)
+test/     test.mjs (138 testů) repo.mjs (pravidla repozitáře) e2e.mjs (Playwright přes wrangler dev)
 public/   data/ (ceny, latest.json, kalendáře) ikony manifest screenshot-mobil/pocitac.png sw.js og.png
 ```
 
@@ -82,6 +82,8 @@ public/   data/ (ceny, latest.json, kalendáře) ikony manifest screenshot-mobil
 
 - do 1. 12. 2026: vznik, GitHub Pages, přesun na Cloudflare Workers, Worker pro zítřejší ceny, nový vzhled,
   QR přenos nastavení, Telegram, GoatCounter.
+- **v1.5.1 (1. 1. 2027):** ceny distribuce 2027 podle cenových výměrů ERÚ č. 12/2026 a 11/2026 (systémové služby
+  121,44 Kč/MWh, nesíťová infrastruktura 14,88 Kč/měsíc), kontrolní test čísel, RUNBOOK E.
 - **v1.5.0 (17. 12. 2026):** detaily: stavová lišta podle vzhledu, ikona přepínače, interaktivní graf historie
   (extrémy, prst, klávesnice), stav bez připojení, obnovení po návratu do aplikace, plynulé Dnes/Zítra, hmatové
   detaily a typografie, oprava „včera“ u času stažení.
@@ -102,8 +104,8 @@ public/   data/ (ceny, latest.json, kalendáře) ikony manifest screenshot-mobil
 
 ## 8. Otevřené úkoly a omezení
 
-- **Majitel:** nasadit v1.5.0 (předtím v1.4.2: ručně spustit „Ceny a web“) (`docs/POSTUP.md`); doporučeno `ENTSOE_TOKEN`
-  jako záloha za OTE. Upozornění jsou zapnutá (d68d0c7). Dřívější: nasadit Projekt manager (`docs/POSTUP.md`), nastavit GitHub (Rulesets s výjimkou pro Actions, Dependabot,
+- **Majitel:** nasadit v1.5.1 (`docs/POSTUP.md`, ceny distribuce 2027); doporučeno `ENTSOE_TOKEN`; další aktualizace cen distribuce v lednu 2028 (RUNBOOK E).
+- **Dřívější (pokud ještě není):** Upozornění jsou zapnutá (d68d0c7). Nasadit Projekt manager (`docs/POSTUP.md`), nastavit GitHub (Rulesets s výjimkou pro Actions, Dependabot,
   `NTFY_URL`), ověřit Cloudflare build (`NODE_VERSION=24`), náhled odkazu ve Facebook Sharing Debuggeru.
 - **Volitelně:** `ENTSOE_TOKEN` (záložní zdroj), Telegram kanál, přirážky dodavatelů, vlastní doména.
 - **Možná vylepšení:** React 19 (+24 kB gzip – zatím ne), napojení na chytré zásuvky / Home Assistant,

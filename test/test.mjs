@@ -42,12 +42,20 @@ const cfg = { distributor: 'CEZ', rate: 'D02d', margin: 0, marginPct: 0, systemF
   kwp: 0, feedIn: 0, baseLoadPerHour: 0, eurCzk: 25 };
 
 console.log('\nceny a tarify:');
-t('kontrolní příklad z ceníku: ČEZ D02d, 100 EUR/MWh, kurz 25 = 5,92 Kč', () => {
+// (2 500 spot + 2 179,47 distribuce ČEZ D02d + 121,44 systémové služby + 28,30 daň) × 1,21 = 5 843,34 Kč/MWh
+t('kontrolní příklad z cenových výměrů ERÚ 2027: ČEZ D02d, 100 EUR/MWh, kurz 25 = 5,84 Kč', () => {
   const p = toFinalPrices([100], cfg)[0];
-  assert.strictEqual(Math.round(p.price * 100) / 100, 5.92);
+  assert.strictEqual(Math.round(p.price * 100) / 100, 5.84);
 });
-t('systémové složky 0,2270 Kč (ČEPS + daň, POZE od 2026 nula)', () =>
-  assert.strictEqual(Math.round(SYSTEM_FEES * 10000) / 10000, 0.227));
+t('systémové složky 0,1497 Kč (ČEPS 121,44 + daň 28,30 Kč/MWh, POZE nula)', () =>
+  assert.strictEqual(Math.round(SYSTEM_FEES * 10000) / 10000, 0.1497));
+t('ceny distribuce 2027 sedí s cenovým výměrem ERÚ č. 12/2026 (Kč/MWh bez DPH)', () => {
+  const mwh = (d, r, k = 'vt') => Math.round(DISTRIBUTORS[d].rates[r][k] * 100000) / 100;
+  assert.deepStrictEqual([mwh('CEZ', 'D02d'), mwh('EGD', 'D02d'), mwh('PRE', 'D02d')], [2179.47, 2369.16, 1573.7]);
+  assert.deepStrictEqual([mwh('CEZ', 'D57d'), mwh('EGD', 'D57d'), mwh('PRE', 'D57d')], [881.36, 771.08, 558.54]);
+  assert.deepStrictEqual([mwh('CEZ', 'D25d', 'nt'), mwh('EGD', 'D25d', 'nt'), mwh('PRE', 'D25d', 'nt')], [137.31, 209.34, 216.41]);
+  for (const d of Object.keys(DISTRIBUTORS)) assert.deepStrictEqual(DISTRIBUTORS[d].rates.D27d.vt, DISTRIBUTORS[d].rates.D25d.vt);
+});
 t('všichni distributoři mají vyplněné sazby', () => {
   for (const [k, d] of Object.entries(DISTRIBUTORS))
     for (const [rk, r] of Object.entries(d.rates)) {
@@ -238,7 +246,7 @@ t('měsíční přehled seskupí dny podle měsíců', () => {
 t('CSV pro český Excel: BOM, středník, desetinná čárka', () => {
   const c = csvHodiny([{ date: '2026-09-25', prices: toFinalPrices([100], cfg) }]);
   assert.ok(c.startsWith('\uFEFF'));
-  assert.ok(c.includes(';') && /5,92/.test(c));
+  assert.ok(c.includes(';') && /5,84/.test(c));
 });
 t('CSV úspor má hlavičku a řádek za každý den', () =>
   assert.strictEqual(csvDny(backtest(historie, cfg, apps).days).split('\r\n').length, 21));

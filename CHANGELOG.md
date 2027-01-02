@@ -6,6 +6,18 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.5.1] - 2027-01-01
+
+### Opraveno
+- **Ceny distribuce pro rok 2027** (roční kontrola `kontrola-cen` by od 1. 1. shodila workflow „Ceny a web“):
+  `src/tarify.js` podle cenového výměru ERÚ č. 12/2026 (distribuce NN) a č. 11/2026 (systémové služby
+  121,44 Kč/MWh, provoz nesíťové infrastruktury 14,88 Kč/měsíc), `PRICES_YEAR = 2027`. Předchozí hodnoty
+  neodpovídaly ani oficiálním cenám 2026 (např. ČEZ D02d 2 166,30 místo 2 078,58 Kč/MWh), teď jsou u všech
+  sazeb přesně podle ERÚ a test je hlídá (kontrolní příklad ČEZ D02d: 5,84 Kč/kWh při 100 EUR/MWh).
+- Texty na stránce: zdroj distribuce je cenový výměr ERÚ pro aktuální rok (`PRICES_YEAR`, ne natvrdo 2026),
+  měsíční poplatek se jmenuje „provoz nesíťové infrastruktury“, kurz „ČNB (záložně ECB)“.
+- RUNBOOK → Jednou ročně: kde vzít oficiální tabulku ERÚ a že se upravují i kontrolní testy.
+
 ## [1.5.0] - 2026-12-17
 
 ### Přidáno

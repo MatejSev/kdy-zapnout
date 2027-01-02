@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useId } from "react";
 import { flushSync } from "react-dom";
 import QRCode from "qrcode";
 import {
-  DISTRIBUTORS, DEFAULT_NT_HOURS, OTE_MONTHLY,
+  DISTRIBUTORS, DEFAULT_NT_HOURS, OTE_MONTHLY, PRICES_YEAR,
 } from "./tarify.js";
 import {
   toFinalPrices, optimize, actionFor, odpocet, dayCharacter, buildIcs, isoDay,
@@ -508,7 +508,7 @@ export default function App() {
             Spotová cena je pro všechny dodavatele stejná, vzniká na denním trhu OTE. Dodavatelé
             se liší jen přirážkou, kterou si můžeš nastavit v Můj tarif.
           </p>
-          <p>Zdroje: spotové ceny OTE (záložně ENTSO-E), kurz ČNB, předpověď slunce Open-Meteo, ceníky distribuce 2026.</p>
+          <p>Zdroje: spotové ceny OTE (záložně ENTSO-E), kurz ČNB (záložně ECB), předpověď slunce Open-Meteo, ceny distribuce {PRICES_YEAR} podle cenového výměru ERÚ.</p>
           {FORMULAR_URL && (
             <p><a className="footLink" href={FORMULAR_URL} target="_blank" rel="noopener">Napiš nám, co ti chybí nebo co nefunguje</a></p>
           )}
@@ -1170,8 +1170,8 @@ function Otazky() {
       </Q>
       <Q q="Odkud jsou ceny a dají se jim věřit?">
         <p>
-          Spotové ceny jsou z denního trhu OTE, kurz eura z ČNB a distribuce z ceníků
-          distributorů pro rok 2026. K tomu se přičítají systémové poplatky a DPH. Spotová cena
+          Spotové ceny jsou z denního trhu OTE, kurz eura z ČNB a distribuce z cenového
+          výměru ERÚ pro rok {PRICES_YEAR}. K tomu se přičítají systémové poplatky a DPH. Spotová cena
           je u všech dodavatelů stejná; liší se jen jejich přirážka, kterou si nastavíš v Můj tarif.
         </p>
       </Q>
@@ -1509,8 +1509,8 @@ function PriceTab({ cfg, update, prices, eurCzk }) {
             a proto nestačí koukat jen na burzovní cenu.
           </p>
           <p className="splitNote">
-            K tomu platíš měsíčně {fmt(OTE_MONTHLY)} Kč za činnost operátora trhu a platbu
-            za jistič. Ty se do plánu nezapočítávají, protože je zaplatíš stejně,
+            K tomu platíš měsíčně {fmt(OTE_MONTHLY)} Kč za provoz nesíťové infrastruktury (operátor
+            trhu, datové centrum, poplatek ERÚ) a platbu za jistič. Ty se do plánu nezapočítávají, protože je zaplatíš stejně,
             ať spotřebiče pustíš kdykoli.
           </p>
         </div>

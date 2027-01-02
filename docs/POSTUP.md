@@ -5,6 +5,22 @@ commit do `main` → Cloudflare přestaví a nasadí web; data sbírá `web.yml`
 
 ---
 
+# v1.5.1: Ceny distribuce 2027
+
+1. **Nahrání na GitHub** (Git Bash):
+   ```bash
+   cd kdy-zapnout && git pull
+   git rm -r -q . && unzip -q -o ~/Downloads/kdy-zapnout-v1.5.1.zip -d /tmp/n && cp -a /tmp/n/kdy-zapnout/. .
+   git checkout HEAD -- public/data      # nech si nejnovější ceny z GitHubu
+   git add -A && git commit -m "release: v1.5.1" && git push
+   git tag -a v1.5.1 -m v1.5.1 && git push --follow-tags
+   ```
+2. **Ověř:** Actions → **Ceny a web** → Run workflow: job **kontrola-cen** je zelený („Ceny distribuce jsou
+   pro letošní rok 2027“). Na webu v části Ceny → rozpad ceny je distribuce pro D02d ČEZ 2,18 Kč/kWh bez DPH.
+3. **Kalendáře k odběru** se přepočítají samy při dalším sběru (počítají s D02d ČEZ).
+
+---
+
 # v1.5.0: Detaily (stavová lišta, graf historie, offline, návrat do aplikace)
 
 1. **Nahrání na GitHub** (Git Bash):

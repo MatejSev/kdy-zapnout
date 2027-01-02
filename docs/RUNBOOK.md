@@ -60,10 +60,14 @@ GitHub posílá e-mail, když automatizace selže. V záložce **Actions** klikn
 ## E. Jednou ročně: ceny distribuce
 **15 minut, v lednu**
 
-1. Zjisti nové ceny: ceníky distribuce ČEZ, EG.D a PRE a cenové rozhodnutí ERÚ. Použij stejný prompt jako minule.
-2. Otevři `src/tarify.js` → tužka
-3. Přepiš čísla a nahoře změň `PRICES_YEAR` na nový rok
-4. **Commit changes**
+1. Zjisti nové ceny. Nejspolehlivější je souhrnná tabulka ERÚ `regulovanecenynn<ROK>.xlsx` a cenový výměr
+   „ceny za související službu v elektroenergetice odběratelům ze sítí nízkého napětí“ (vychází koncem listopadu
+   v Energetickém regulačním věstníku). Z ní: cena za distribuované množství VT/NT pro D01d, D02d, D25d, D27d, D57d
+   u ČEZ, EG.D a PRE; z druhého výměru cena za systémové služby (Kč/MWh) a provoz nesíťové infrastruktury (Kč/měsíc).
+2. V `src/tarify.js` přepiš čísla (Kč/kWh = Kč/MWh ÷ 1000), zdroje v hlavičce a nahoře `PRICES_YEAR` na nový rok.
+3. V `test/test.mjs` uprav kontrolní čísla v testech „kontrolní příklad z cenových výměrů ERÚ“ a „ceny distribuce
+   <ROK> sedí s cenovým výměrem“ – hlídají, že se čísla přepsala správně (překlep v řádu by jinak prošel).
+4. **Commit changes** (nebo `make check` a push).
 
 Web se sám přestaví, testy ověří, že je všechno vyplněné.
 
